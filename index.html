@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Collector</title>
+<meta name="description" content="Naskenuj Pokémon kartu, zisti jej cenu v eurách a pridaj ju do portfólia.">
+<meta name="theme-color" content="#c8202f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Collector">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://assets.tcgdex.net" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="view"></main>
+<nav id="tabs" aria-label="Hlavná navigácia">
+  <button data-act="tab" data-tab="portfolio"><svg viewBox="0 0 24 24"><path d="M4 4h6v7H4zM14 4h6v7h-6zM4 13h6v7H4zM14 13h6v7h-6z"/></svg>Portfólio</button>
+  <button data-act="scan" class="lens" aria-label="Skenovať kartu"><i></i><span>Skenovať</span></button>
+  <button data-act="tab" data-tab="browse"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>Databáza</button>
+</nav>
+
+<section id="scanner" hidden aria-label="Skener">
+  <div class="s-view">
+  <video id="video" playsinline muted autoplay></video>
+  <div class="s-top"><button data-act="close-scan" class="pill">Hotovo</button><button data-act="new-pack" class="pill" id="pack"></button></div>
+  <div id="frame"><b></b><b></b><b></b><b></b></div>
+  <p id="hint" role="status"></p>
+  </div>
+  <div class="s-bottom">
+    <div id="result" aria-live="polite"></div>
+    <div class="s-tools">
+      <label class="tool"><input type="file" id="photo" accept="image/*" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/></svg>Fotka</label>
+      <button data-act="shoot" id="shoot" aria-label="Odfotiť kartu"></button>
+      <button data-act="lens" class="tool"><svg viewBox="0 0 24 24"><path d="M5 9a8 8 0 0 1 14 0M19 4v5h-5M19 15a8 8 0 0 1-14 0M5 20v-5h5"/></svg>Objektív</button>
+    </div>
+  </div>
+</section>
+
+<dialog id="sheet"><div id="sheet-body"></div></dialog>
+<div id="toast" role="status"></div>
+<noscript>Collector potrebuje zapnutý JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
