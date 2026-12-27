@@ -128,3 +128,24 @@ dialog::backdrop{background:#0d0b0ca6}
 .binder{align-items:start}
 .note:empty{display:none}
 @media(max-height:720px){.empty{padding-top:20px}.empty .fan{width:130px;margin-bottom:10px}}
+
+/* celá strana */
+.modes{display:grid;grid-template-columns:1fr 1fr;background:var(--pocket);border-radius:12px;padding:3px;margin-bottom:12px}
+.modes button{min-height:44px;border-radius:10px;font-size:15px}
+.modes [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0d0b0c}
+#over{position:absolute;inset:0;overflow:hidden}
+#over svg{position:absolute;inset:0;width:100%;height:100%;stroke:#fff;stroke-width:2.5}
+#over button{position:absolute;left:0;top:0;background:#0d0b0ce6;color:#fff;font-weight:700;font-size:16px;line-height:1;padding:7px 10px;border-radius:9px;white-space:nowrap}
+#over button::after{content:"";position:absolute;inset:-9px}
+#scanner:not(.page) :is(#over,#still){display:none}
+#scanner.page :is(#frame,#pack){display:none}
+#scanner.page #hint{background:#0d0b0cb3;justify-self:center;width:max-content;max-width:92%;margin:auto;padding:5px 14px;border-radius:99px}
+#shoot.on{background:var(--bg);box-shadow:0 0 0 3px var(--ink)}#shoot.on::after{content:"";display:block;width:20px;height:20px;border-radius:4px;background:var(--red);margin:auto}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.sum b{font-size:26px;white-space:nowrap}
+.found{display:flex;gap:8px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.found button{flex:none;width:52px;text-align:left;font-size:13px;font-weight:700;white-space:nowrap;position:relative}
+.found .qty{top:3px;right:3px;font-size:13px;padding:0 6px}
+.two{display:grid;grid-template-columns:1fr auto;gap:8px}.two .btn{min-height:46px;font-size:16px;padding:0 14px}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.opts button{text-align:left;font-size:14px;line-height:1.25}.opts [aria-pressed=true] .art{outline:4px solid var(--lens);outline-offset:2px}.opts b{display:block;margin-top:6px}

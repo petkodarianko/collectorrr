@@ -114,9 +114,9 @@ export function decide(cands) {
   const gap = b ? a.final - b.final : 99;
   const rival = Math.max(-1, ...ranked.slice(1).map(r => r.visual ?? -1));
   // Obrázok stačí, ak sa žiadna iná karta nepodobá; inak musí sedieť aj číslo alebo názov.
-  const byLook = a.visual !== null && a.visual >= .8 && a.visual - rival >= .14;
+  const byLook = a.visual !== null && a.visual >= .6 && a.visual - rival >= .13;
   const sure = byLook
-    || (a.visual !== null && a.visual >= .6 && a.totalHit && gap >= 25)
+    || (a.visual !== null && a.visual >= .45 && a.totalHit && gap >= 25)
     || (a.visual === null && a.totalHit && a.name >= .7 && gap >= 12);
   return { ranked, sure, byLook };
 }

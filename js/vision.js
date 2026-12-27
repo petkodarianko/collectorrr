@@ -1,9 +1,8 @@
 // Kamera, výrez karty, čítanie textu (Tesseract beží priamo v telefóne).
-import { photoLooks } from './looks.js';
+import { photoLooks, canvas } from './looks.js';
 import Tesseract from '../vendor/tesseract/tesseract.esm.min.js';
 
 export const CARD_RATIO = 63 / 88;
-const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 const ctx2d = c => c.getContext('2d', { willReadFrequently: true });
 
 /* ---------- OCR ---------- */
@@ -84,18 +83,21 @@ export function grabFrame(video, frameEl) {
 }
 
 // Fotka z galérie alebo natívneho fotoaparátu.
-export async function fromFile(file) {
+export async function openPhoto(file, max = 3000) {
   const url = URL.createObjectURL(file);
   try {
     const im = new Image(); im.src = url; await im.decode();
-    const k = Math.min(1, 3000 / Math.max(im.naturalWidth, im.naturalHeight));
+    const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
     const c = canvas(im.naturalWidth * k, im.naturalHeight * k);
     ctx2d(c).drawImage(im, 0, 0, c.width, c.height);
-    const hit = detectCard(c);
-    const w = Math.min(c.width, c.height * CARD_RATIO), h = w / CARD_RATIO;
-    const at = hit ?? { x: (c.width - w) / 2, y: (c.height - h) / 2, w, h };
-    return { card: crop(c, at), looks: photoLooks(c, at, hit ? .02 : .04) };
+    return c;
   } finally { URL.revokeObjectURL(url); }
+}
+export async function fromFile(file) {
+  const c = await openPhoto(file), hit = detectCard(c);
+  const w = Math.min(c.width, c.height * CARD_RATIO), h = w / CARD_RATIO;
+  const at = hit ?? { x: (c.width - w) / 2, y: (c.height - h) / 2, w, h };
+  return { card: crop(c, at), looks: photoLooks(c, at, hit ? .02 : .035) };
 }
 
 /* ---------- Kamera ---------- */

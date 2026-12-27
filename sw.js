@@ -1,6 +1,6 @@
 // Aplikácia funguje aj bez internetu. Pri zmene súborov vo vendor/, data/ alebo fonts/ zvýš číslo verzie.
-const SHELL = 'shell-1', IMAGES = 'images-1', MAX_IMAGES = 3000;
-const CORE = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'js/app.js', 'js/api.js', 'js/chart.js', 'js/looks.js', 'js/match.js', 'js/portfolio.js', 'js/prices.js', 'js/scan.js', 'js/store.js', 'js/vision.js',
+const SHELL = 'shell-2', IMAGES = 'images-1', MAX_IMAGES = 3000;
+const CORE = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'js/app.js', 'js/api.js', 'js/chart.js', 'js/looks.js', 'js/match.js', 'js/multi.js', 'js/page.js', 'js/page-worker.js', 'js/portfolio.js', 'js/prices.js', 'js/scan.js', 'js/store.js', 'js/vision.js',
   'fonts/cabin-latin-wght-normal.woff2', 'fonts/cabin-latin-ext-wght-normal.woff2', 'icons/icon-192.png', 'vendor/tesseract/tesseract.esm.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {

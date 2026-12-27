@@ -36,3 +36,9 @@ test('predvolená je verzia z hlavného produktu', () => {
   assert.equal(priceOf(d, 'holo').eur, .13);
   assert.equal(priceOf(d, 'reverse').eur, .22);
 });
+test('cena len súhrnne na karte', () => {
+  const d = D({ pricing: { cardmarket: { idProduct: 1, trend: .04, 'trend-holo': .1 } }, variants_detailed: [{ type: 'normal', pricing: {} }, { type: 'reverse' }, { type: 'normal', stamp: ['staff'] }] });
+  assert.equal(priceOf(d, 'normal').eur, .04);
+  assert.equal(priceOf(d, 'reverse').eur, .1);
+  assert.equal(d.versions.length, 2);
+});

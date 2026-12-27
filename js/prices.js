@@ -18,7 +18,9 @@ export function versionsOf(card) {
   for (const v of raw) {
     const extras = [v.subtype !== 'unlimited' && v.subtype, v.foil, ...(v.stamp ?? []), v.size && v.size !== 'standard' && v.size].filter(Boolean);
     const key = [v.type, ...extras].join('~');
-    const cm = v.pricing?.cardmarket ?? null, tp = v.pricing?.tcgplayer ?? null;
+    // Niektoré karty majú cenu len súhrnne; patrí bežným verziám, nie špeciálnym.
+    const pr = v.pricing?.cardmarket || v.pricing?.tcgplayer ? v.pricing : extras.length ? null : card.pricing;
+    const cm = pr?.cardmarket ?? null, tp = pr?.tcgplayer ?? null;
     if (seen.has(key) || (extras.length && !cm && !tp)) continue;
     seen.add(key);
     list.push({ key, type: v.type, plain: !extras.length, cm, tp });

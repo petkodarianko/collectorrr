@@ -83,8 +83,8 @@ export async function loadLooks() {
 // Karty, ktoré pribudli po vydaní aplikácie (nové edície): telefón si ich odtlačky dopočíta sám.
 let learning = false;
 export async function learnNew(ix, cards) {
-  if (learning) return;
-  learning = true;
+  if (learning) return 0;
+  learning = true; let learned = 0;
   try {
     const failed = await getKV('looksFailed') ?? {}, now = Date.now();
     const todo = cards.filter(c => c.image && !ix.has.has(c.id) && !(now - failed[c.id] < 3 * DAY));
@@ -99,12 +99,13 @@ export async function learnNew(ix, cards) {
       if (!navigator.onLine) break;
       if (ids.length) {
         const bytes = new Int8Array(ids.length * DIM); rows.forEach((r, k) => bytes.set(r, k * DIM));
-        ix.add(ids, bytes);
+        ix.add(ids, bytes); learned += ids.length;
         const old = await getKV('looks'), keep = old?.dim === DIM ? old : { ids: [], bytes: new Int8Array(0) };
         const all = new Int8Array(keep.bytes.length + bytes.length); all.set(keep.bytes); all.set(bytes, keep.bytes.length);
         await setKV('looks', { dim: DIM, ids: [...keep.ids, ...ids], bytes: all });
       }
       await setKV('looksFailed', failed);
     }
+    return learned;
   } finally { learning = false; }
 }

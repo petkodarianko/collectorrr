@@ -27,11 +27,14 @@
 <section id="scanner" hidden aria-label="Skener">
   <div class="s-view">
   <video id="video" playsinline muted autoplay></video>
+  <canvas id="still" hidden></canvas>
+  <div id="over"></div>
   <div class="s-top"><button data-act="close-scan" class="pill">Hotovo</button><button data-act="new-pack" class="pill" id="pack"></button></div>
   <div id="frame"><b></b><b></b><b></b><b></b></div>
   <p id="hint" role="status"></p>
   </div>
   <div class="s-bottom">
+    <div class="modes" role="group" aria-label="Režim skenovania"><button data-act="mode" data-m="one" aria-pressed="true">Jedna karta</button><button data-act="mode" data-m="page" aria-pressed="false">Celá strana</button></div>
     <div id="result" aria-live="polite"></div>
     <div class="s-tools">
       <label class="tool"><input type="file" id="photo" accept="image/*" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/></svg>Fotka</label>

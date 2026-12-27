@@ -1,6 +1,7 @@
 import * as P from './portfolio.js';
 import * as db from './store.js';
 import * as Scan from './scan.js';
+import * as Page from './page.js';
 import { loadDatabase, loadLooks, learnNew, img } from './api.js';
 import { buildIndex, norm, normNumber } from './match.js';
 import { variantLabel, defaultVariant } from './prices.js';
@@ -34,7 +35,7 @@ async function initData(force = false) {
   catch (e) { console.warn(e); if (!S.data) S.dbError = true; render(); return false; }
 }
 const cardById = id => S.byId.get(id);
-const teach = () => { if (S.looks && S.data) learnNew(S.looks, S.data.cards).catch(console.warn); };
+const teach = () => { if (S.looks && S.data) learnNew(S.looks, S.data.cards).then(n => n && Page.learned()).catch(console.warn); };
 async function initLooks() { try { S.looks ??= await loadLooks(); teach(); } catch (e) { console.warn(e); } }
 
 /* ---------- vykresľovanie ---------- */
@@ -133,6 +134,7 @@ const hint = t => { $('hint').textContent = t; };
 const packTotal = () => S.pack.reduce((s, x) => s + (P.price(x.id, x.variant)?.eur ?? 0), 0);
 function drawPack() { $('pack').textContent = S.pack.length ? `Balíček: ${karty(S.pack.length)}, ${eur(packTotal())}` : 'Balíček: 0 kariet'; }
 function drawResult() {
+  if (Scan.mode === 'page') return drawFound();
   const r = S.result;
   drawPack();
   if (!r) return void ($('result').innerHTML = '<p class="idle">Polož kartu na jednofarebný podklad a namier na ňu fotoaparát.</p>');
@@ -159,9 +161,58 @@ async function add(card) {
 }
 const hooks = {
   db: () => S.index && S.looks && { index: S.index, looks: S.looks, byId: S.byId }, hint,
+  get page() { return pageHooks; },
   onSure: add,
   onUnsure: cards => { S.result = { pick: cards }; hint(cards.length ? 'Vyber správnu kartu' : 'Skús lepšie svetlo a menej odleskov'); drawResult(); },
 };
+/* ---------- celá strana ---------- */
+// found: prvá určená karta -> { card, variant, qty, options, sure, state }
+const F = { map: new Map(), drawn: '' };
+const setOf = c => S.setMap.get(c.set)?.name ?? '';
+const priceNow = f => P.price(f.card.id, f.variant)?.eur;
+async function loadPrice(f) {
+  const id = f.card.id; f.state = 'load';
+  try { const d = await P.getDetail(id, S.lang); if (f.card.id !== id) return; f.variant = defaultVariant(d); f.state = 'ok'; } catch { f.state = 'fail'; }
+  drawFound();
+}
+const pageHooks = {
+  label(t) { const f = F.map.get(t.id); if (!f) return '…'; const p = priceNow(f); return f.state === 'load' ? '…' : p == null ? 'bez ceny' : eur(p) + (f.sure ? '' : ' ?'); },
+  onTracks(list, busy) {
+    const n = new Map(); for (const t of list) n.set(t.id, (n.get(t.id) ?? 0) + 1);
+    for (const t of list) if (!F.map.has(t.id) && S.byId.has(t.id)) {
+      const f = { card: S.byId.get(t.id), variant: 'normal', qty: 1, options: t.options.map(id => S.byId.get(id)).filter(Boolean), sure: t.clear, state: 'load' };
+      F.map.set(t.id, f); loadPrice(f);
+    }
+    for (const [id, k] of n) { const f = F.map.get(id); if (f && k > f.qty && !f.fixed) f.qty = k; }
+    const h = !S.looks ? 'Pripravujem skener…' : list.length ? `V zábere: ${karty(list.length)}` : busy && Page.isFrozen() ? 'Hľadám karty…' : Page.isFrozen() ? 'Na zábere som nenašiel žiadnu kartu' : 'Namier na stranu albumu alebo karty na stole';
+    if ($('hint').textContent !== h) hint(h);
+    drawFound();
+  },
+};
+const foundList = () => [...F.map.entries()].filter(([, f]) => f.qty > 0);
+function drawFound() {
+  if (Scan.mode !== 'page' || !Scan.isOpen()) return;
+  const list = foundList(), n = list.reduce((s, [, f]) => s + f.qty, 0), sum = list.reduce((s, [, f]) => s + (priceNow(f) ?? 0) * f.qty, 0);
+  const html = n ? `<div class="sum"><span>${karty(n)}${list.some(([, f]) => !f.sure) ? '<br><small>Pri cene s ? klepni a vyber edíciu</small>' : ''}</span><b>${eur(sum)}</b></div>
+    <div class="found">${list.map(([k, f]) => `<button data-act="page-card" data-id="${esc(k)}" aria-label="${esc(f.card.name)}">${f.qty > 1 ? `<span class="qty">${f.qty}×</span>` : ''}${art(f.card)}${f.state === 'load' ? '…' : priceNow(f) == null ? '–' : eur(priceNow(f))}</button>`).join('')}</div>
+    <div class="two"><button class="btn" data-act="page-add">Pridať do portfólia</button><button class="btn alt" data-act="page-clear">Vymazať</button></div>`
+    : '<p class="idle">Ceny sa ukážu priamo na kartách. Do portfólia sa nič nepridá, kým to nepotvrdíš.</p>';
+  if (html === F.drawn && $('result').dataset.page) return;
+  const x = $('result').querySelector('.found')?.scrollLeft ?? 0;
+  F.drawn = html; $('result').dataset.page = '1'; $('result').innerHTML = html;
+  const row = $('result').querySelector('.found'); if (row) row.scrollLeft = x;
+}
+function foundSheet(key) {
+  const f = F.map.get(key); if (!f) return;
+  S.sheet = null;
+  const d = P.details.get(f.card.id);
+  openSheet(`<div class="head"><div><h2>${esc(f.card.name)}</h2><p class="sub">${esc(setOf(f.card))} ${esc(f.card.localId)}</p></div><button class="close" data-act="close-sheet" aria-label="Zavrieť">✕</button></div>
+    ${f.options.length > 1 ? `<p style="margin-top:12px">${f.sure ? 'Karta vyšla aj v iných edíciách:' : 'Rovnaký obrázok má viac edícií. Porovnaj číslo dole na karte a vyber správnu:'}</p><div class="opts">${f.options.map(c => `<button data-act="page-pick" data-key="${esc(key)}" data-id="${esc(c.id)}" aria-pressed="${c.id === f.card.id}">${art(c)}<b>${esc(c.localId)}/${S.setMap.get(c.set)?.official || '–'}</b>${esc(setOf(c))}</button>`).join('')}</div>` : `<div class="big">${art(f.card, 'high')}</div>`}
+    ${(d?.versions ?? []).map(({ key: v }) => `<div class="vrow"><span>${esc(variantLabel(v))}</span><strong>${eur(P.price(f.card.id, v)?.eur)}</strong><button class="chip" data-act="page-variant" data-key="${esc(key)}" data-v="${esc(v)}" aria-pressed="${v === f.variant}">${v === f.variant ? 'Vybraná' : 'Vybrať'}</button></div>`).join('') || `<p>${f.state === 'load' ? 'Zisťujem cenu…' : 'Cenu sa nepodarilo načítať.'}</p>`}
+    <div class="vrow"><span>Počet kusov</span><span></span><span class="step"><button data-act="page-qty" data-key="${esc(key)}" data-n="-1" aria-label="Menej">−</button><output>${f.qty}</output><button data-act="page-qty" data-key="${esc(key)}" data-n="1" aria-label="Viac">+</button></span></div>
+    ${P.owned(f.card.id) ? `<p class="src">V portfóliu už máš ${karty(P.owned(f.card.id))} tohto druhu.</p>` : ''}`);
+}
+
 async function packChange(r, delta, variant = r.variant) {
   await P.change(P.details.get(r.card.id) ?? { ...r.card, set: { name: S.setMap.get(r.card.set)?.name } }, variant, delta, S.lang);
   if (delta > 0) S.pack.push({ id: r.card.id, variant });
@@ -215,7 +266,28 @@ const acts = {
   'reload-db'() { S.dbError = false; render(); initData(true); },
   async refresh(b) { b.disabled = true; b.textContent = 'Obnovujem…'; const ok = await initData(true); await refreshPrices(0); toast(ok ? 'Hotovo, všetko je aktuálne' : 'Databázu sa nepodarilo obnoviť'); if ($('sheet').open && $('lang')) settings(); },
   scan() { S.result = null; drawResult(); $('sheet').open && $('sheet').close(); Scan.open(hooks); if (!S.looks) initLooks(); if (!S.index) initData(); if (!S.index || !S.looks) toast('Databáza kariet sa ešte sťahuje'); },
-  'close-scan'() { Scan.close(); render(); },
+  'close-scan'() { Scan.close(); F.map.clear(); render(); },
+  mode(b) {
+    Scan.setMode(b.dataset.m); S.result = null; F.map.clear(); delete $('result').dataset.page;
+    const page = Scan.mode === 'page'; $('scanner').classList.toggle('page', page);
+    document.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    hint(page ? 'Namier na stranu albumu alebo karty na stole' : 'Zarovnaj kartu do rámčeka'); drawResult();
+  },
+  'page-card': b => foundSheet(b.dataset.id),
+  async 'page-pick'(b) { const f = F.map.get(b.dataset.key), c = f?.options.find(x => x.id === b.dataset.id); if (!c) return; f.card = c; f.sure = true; const l = loadPrice(f); foundSheet(b.dataset.key); await l; if ($('sheet').open) foundSheet(b.dataset.key); },
+  'page-variant'(b) { const f = F.map.get(b.dataset.key); if (!f) return; f.variant = b.dataset.v; foundSheet(b.dataset.key); drawFound(); },
+  'page-qty'(b) { const f = F.map.get(b.dataset.key); if (!f) return; f.qty = Math.max(0, f.qty + +b.dataset.n); f.fixed = true; foundSheet(b.dataset.key); drawFound(); },
+  'page-clear'() { F.map.clear(); Page.reset(); drawFound(); },
+  async 'page-add'(b) {
+    const list = foundList().map(([, f]) => f), unsure = list.filter(f => !f.sure).length;
+    if (list.some(f => f.state === 'load')) return toast('Počkaj chvíľu, ešte zisťujem ceny');
+    if (unsure && !b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Aj tak pridať'; return toast(`Pri ${unsure === 1 ? 'jednej karte' : unsure + ' kartách'} s otáznikom over edíciu`); }
+    b.disabled = true;
+    const n = list.reduce((s, f) => s + f.qty, 0), before = P.value();
+    for (const f of list) await P.change(P.details.get(f.card.id) ?? { ...f.card, set: { name: setOf(f.card) } }, f.variant, f.qty, S.lang);
+    F.map.clear(); Page.reset(); drawFound();
+    toast(`Do portfólia pribudlo: ${karty(n)}, ${eur(P.value() - before)}`);
+  },
   async 'new-pack'() { if (!S.pack.length) return; toast(`Balíček uzavretý: ${karty(S.pack.length)}, ${eur(packTotal())}`); S.pack = []; await db.setKV('pack', []); drawPack(); },
   shoot: () => Scan.shoot(hooks), lens: () => Scan.nextLens(hooks),
   async pick(b) { const c = S.result?.pick?.find(x => x.id === b.dataset.id); if (!c) return; await add(c); Scan.accept(c.id); },
@@ -237,7 +309,7 @@ document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'sort') { S.sort = t.value; render(); }
   if (t.id === 'lang') { S.lang = t.value; await db.setKV('lang', S.lang); S.data = S.index = null; S.byId = new Map(); toast('Sťahujem databázu v zvolenom jazyku'); render(); await initData(); }
-  if (t.id === 'photo' && t.files[0]) { const f = t.files[0]; t.value = ''; await Scan.photo(f, hooks); }
+  if (t.id === 'photo' && t.files[0]) { const f = t.files[0]; t.value = ''; if (Scan.mode === 'page') { F.map.clear(); drawFound(); } await Scan.photo(f, hooks); }
   if (t.id === 'import' && t.files[0]) {
     try { await db.importAll(JSON.parse(await t.files[0].text())); await P.load(); $('sheet').close(); go('portfolio'); toast(`Záloha obnovená: ${karty(P.count())}`); refreshPrices(); }
     catch (err) { toast(err instanceof SyntaxError ? 'Súbor sa nedá prečítať.' : err.message); }
