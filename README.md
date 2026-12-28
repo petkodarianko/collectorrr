@@ -1,4 +1,4 @@
-# Collector
+# Cardarian
 
 © 2026 Darian. Všetky práva vyhradené, podrobnosti sú v súbore [LICENSE](LICENSE).
 
@@ -21,6 +21,6 @@ Skener a portfólio Pokémon kariet a zapečatených produktov s cenami v eurác
 `.github/workflows/products.yml` každý deň spustí `tools/products.mjs` (katalóg a ceny produktov z Cardmarketu) a `tools/images.mjs` (chýbajúce obrázky a čiarové kódy) a uloží ich do `feed/`. Ručne: Actions → Ceny a nové produkty → Run workflow.
 
 ## Vývoj
-`npm start` (http://localhost:8080), `npm test`. Po zmene súborov vo `vendor/`, `data/` alebo `fonts/` zvýš `shell-3` v `sw.js`. Názov a autor sú v `js/config.js`, `index.html` a `manifest.webmanifest`.
+`npm start` (http://localhost:8080), `npm test`. Po zmene súborov vo `vendor/`, `data/` alebo `fonts/` zvýš `shell-4` v `sw.js`. Názov a autor sú v `js/config.js`, `index.html` a `manifest.webmanifest`.
 
 Neoficiálny projekt, nespojený s The Pokémon Company, Nintendo, Cardmarketom ani TCGplayerom.

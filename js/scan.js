@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Skenovanie: priebežne číta kartu v rámčeku, nájde ju v databáze a pridá do portfólia.
 import * as V from './vision.js';
 import * as Page from './page.js';

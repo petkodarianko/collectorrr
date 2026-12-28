@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Spoločné drobnosti rozhrania.
 import { img } from './api.js';
 import { isProduct } from './products.js';

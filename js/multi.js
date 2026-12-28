@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Viac kariet v jednom zábere: nájde obrysy kariet na podklade, vyrovná ich a každú určí podľa vizuálneho indexu.
 import { photoLooks, shifts, canvas } from './looks.js';
 

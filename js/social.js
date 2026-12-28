@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Priatelia, zdieľanie zbierky odkazom a žiadosti o výmenu. Bez servera: posiela sa cez poštu alebo správy v telefóne.
 import * as P from './portfolio.js';
 import * as db from './store.js';

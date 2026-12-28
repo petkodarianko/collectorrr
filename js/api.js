@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // TCGdex: otvorená databáza všetkých kariet a edícií, nové edície pribúdajú automaticky.
 import { getKV, setKV, all, put, del } from './store.js';
 import { LookIndex, signature, DIM } from './looks.js';

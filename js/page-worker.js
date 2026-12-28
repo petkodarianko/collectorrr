@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Hľadanie kariet na celej strane beží tu, mimo hlavného vlákna, aby obraz kamery nesekal.
 import { scanSteps } from './multi.js';
 import { loadLooks } from './api.js';

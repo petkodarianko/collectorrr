@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Režim „Celá strana“: obrysy a ceny priamo v obraze pri každej karte.
 import { warp, overlap } from './multi.js';
 import { photoLooks, shifts, canvas } from './looks.js';

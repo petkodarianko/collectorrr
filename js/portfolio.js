@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Stav zbierky: karty, množstvá, ceny a denná história.
 import * as db from './store.js';
 import { fetchCard, usdEur, pool } from './api.js';

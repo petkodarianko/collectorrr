@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Rozpoznanie karty z OCR textu. Čisté funkcie bez prehliadača, testované v test/match.test.js.
 
 export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')

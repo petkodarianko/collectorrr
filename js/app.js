@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 import * as P from './portfolio.js';
 import * as db from './store.js';
 import * as Scan from './scan.js';
@@ -63,7 +64,7 @@ const VIEWS = {
     const flat = Math.abs(g.eur) < .005, delta = !n ? 'Zatiaľ prázdne' : flat ? 'Ceny sa od pridania nezmenili' : `<b class="${g.eur > 0 ? 'plus' : 'minus'}">${signed(g.eur)} (${g.pct > 0 ? '+' : '−'}${Math.abs(g.pct).toFixed(1).replace('.', ',')} %)</b> od pridania`;
     const any = P.items.size;
     return {
-      top: `<div class="bar"><h1>Moja zbierka</h1>${any ? `<button class="icon" data-act="share-sheet">${icon('share')}Zdieľať</button>` : ''}</div>
+      top: `<div class="bar"><h1>${APP.portfolio}</h1>${any ? `<button class="icon" data-act="share-sheet">${icon('share')}Zdieľať</button>` : ''}</div>
         <div class="foil"><div><p class="lab">${{ '': 'Celková hodnota', card: 'Hodnota kariet', product: 'Hodnota produktov' }[S.kind]}</p><p class="total">${eur(P.value(S.kind))}</p><p class="delta">${delta}</p>
         ${pts.length > 1 ? '<div class="chart" id="chart"></div>' : ''}${P.totals.length > 1 ? `<div class="ranges" role="group" aria-label="Obdobie grafu">${[[7, '7 dní'], [30, '30 dní'], [365, '1 rok'], [0, 'Všetko']].map(([d, t]) => `<button data-act="range" data-d="${d}" aria-pressed="${S.range === d}">${t}</button>`).join('')}</div>` : any ? '<p class="note">Graf sa začne kresliť zajtra.</p>' : ''}</div></div>
         ${any ? seg('kind', [['', 'Všetko', eur(P.value())], ['card', 'Karty', eur(P.value('card'))], ['product', 'Produkty', eur(P.value('product'))]], S.kind) : ''}
@@ -168,7 +169,7 @@ function drawResult() {
   if (Scan.mode === 'page') return drawFound();
   const r = S.result, prod = Scan.mode === 'product';
   drawPack();
-  if (!r) return paint(`<p class="idle">${prod ? 'Namier na čiarový kód. Ak ho nemáš po ruke, odfoť prednú stranu balenia aj s nápismi.' : 'Polož kartu na jednofarebný podklad a namier na ňu fotoaparát.'}</p>`);
+  if (!r) return paint(`<p class="idle">${prod ? 'Namier na čiarový kód. Ak ho nemáš po ruke, odfoť prednú stranu balenia aj s nápismi.' : `${APP.scanner} je pripravený. Polož kartu na jednofarebný podklad a namier na ňu fotoaparát.`}</p>`);
   if (r.pick) return paint(`<p><b>${r.pick.length ? (prod ? 'Ktorý produkt to je?' : 'Ktorá karta to je?') : prod ? 'Balenie som nerozpoznal.' : 'Kartu som nerozpoznal.'}</b></p>${r.pick.length ? `<div class="picks">${r.pick.map(c => `<button data-act="pick" data-id="${esc(c.id)}">${art(c)}<b>${esc(c.name)}</b>${prod ? eur(Products.price(c.id)?.eur) : `${esc(setName(c))} ${esc(c.localId)}`}</button>`).join('')}</div>` : ''}
     <div class="row"><button class="chip" data-act="manual">Nájsť podľa názvu</button><button class="chip" data-act="rescan">Skúsiť znova</button></div>`);
   const id = r.card.id, d = P.details.get(id), q = P.items.get(`${id}|${r.variant}`)?.qty ?? 0;
@@ -306,6 +307,7 @@ function settings() {
     <p class="src">© ${APP.year} ${esc(APP.author)}. Všetky práva vyhradené. Neoficiálna aplikácia, nie je spojená s Nintendo ani The Pokémon Company.</p>`);
 }
 function welcome() {
+  if (S.renewed) return openSheet(`${head('Zmenili sme názov a podmienky')}<p style="margin-top:10px">Collector sa volá ${esc(APP.name)}. Skener je ${esc(APP.scanner)} a tvoje portfólio ${esc(APP.portfolio)}. Zbierka zostala, ako bola.</p><p class="src">V <a href="#" data-act="legal" data-k="terms">podmienkach používania</a> je po novom presnejšie napísané, čo sa s aplikáciou nesmie robiť. Pokračovaním s nimi súhlasíš.</p><div class="btns"><button class="btn" data-act="agree">Súhlasím a pokračovať</button></div>`);
   openSheet(`${head(`Vitaj v aplikácii ${esc(APP.name)}`)}<p style="margin-top:10px">Naskenuj kartu, celú stranu albumu alebo zapečatený produkt a sleduj, akú má tvoja zbierka hodnotu.</p>${installHelp()}
     <label class="l" for="me-name">Ako ťa majú vidieť priatelia?</label><input id="me-name" class="field" autocomplete="nickname" maxlength="40" placeholder="Meno alebo prezývka" value="${esc(S.me.name)}">
     <p class="src">Pokračovaním súhlasíš s <a href="#" data-act="legal" data-k="terms">podmienkami používania</a>. Zbierka zostáva v tvojom telefóne, viac v <a href="#" data-act="legal" data-k="privacy">ochrane súkromia</a>.</p>
@@ -462,7 +464,7 @@ try {
   S.lang = await db.getKV('lang') ?? 'en';
   S.pack = await db.getKV('pack') ?? [];
   S.me = await db.getKV('me') ?? S.me;
-  S.agreed = (await db.getKV('terms'))?.v >= APP.terms;
+  const seen = (await db.getKV('terms'))?.v ?? 0; S.agreed = seen >= APP.terms; S.renewed = seen > 0;
   await P.load(); await Social.load();
   navigator.storage?.persist?.();
 } catch (e) { console.error(e); toast('Úložisko telefónu nie je dostupné, zbierka sa neuloží.'); }

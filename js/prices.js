@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Verzie karty a ich ceny v eurách. Zdroj: Cardmarket (cez TCGdex); náhradou je TCGplayer prepočítaný z USD.
 const TYPE = { normal: 'Normálna', holo: 'Holo', reverse: 'Reverse holo' };
 const EXTRA = { '1st-edition': '1. edícia', firstEdition: '1. edícia', shadowless: 'Shadowless', unlimited: 'Unlimited', pokeball: 'Poké Ball vzor', masterball: 'Master Ball vzor', loveball: 'Love Ball vzor', friendball: 'Friend Ball vzor', quickball: 'Quick Ball vzor', energy: 'Energy vzor', cosmos: 'Cosmos', galaxy: 'Galaxy', rainbow: 'Rainbow', gold: 'Zlatá', 'set-logo': 'pečiatka edície', staff: 'pečiatka Staff', snowflake: 'pečiatka vločky' };

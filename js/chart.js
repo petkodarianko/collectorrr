@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Čiarový graf jednej hodnoty v čase s dotykovým odčítaním.
 export function drawChart(el, points, fmt, label) {
   const W = el.clientWidth, H = el.clientHeight, pad = { l: 18, r: 18, t: 30, b: 22 };

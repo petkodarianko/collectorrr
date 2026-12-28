@@ -4,13 +4,17 @@ SK: Zdrojový kód, dizajn, texty, názov a logo v tomto repozitári sú zverejn
 iba na účel prevádzky aplikácie. Zverejnenie nie je licenciou. Bez
 predchádzajúceho písomného súhlasu autora ich nie je dovolené kopírovať,
 upravovať, šíriť, prevádzkovať pod iným menom ani použiť v inom produkte.
+Autor si vyhradzuje aj práva na vyťažovanie textov a údajov vrátane trénovania
+umelej inteligencie (čl. 4 ods. 3 smernice (EÚ) 2019/790).
 Tým nie sú dotknuté práva, ktoré používateľom GitHubu dávajú podmienky
 GitHubu (zobrazenie a fork v rámci GitHubu), ani zákonné výnimky.
 
 EN: The source code, design, texts, name and logo in this repository are
 published solely to operate the application. Publication is not a licence.
 No copying, modification, distribution, rehosting or reuse in another product
-is permitted without the author's prior written consent. Rights granted to
+is permitted without the author's prior written consent. Text and data mining,
+including AI training, is expressly reserved (Art. 4(3) of Directive (EU)
+2019/790). Rights granted to
 GitHub users by the GitHub Terms of Service and statutory exceptions remain
 unaffected.
 

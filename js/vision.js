@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Kamera, výrez karty, čítanie textu (Tesseract beží priamo v telefóne).
 import { photoLooks, canvas } from './looks.js';
 import Tesseract from '../vendor/tesseract/tesseract.esm.min.js';

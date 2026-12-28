@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Lokálna databáza v telefóne (IndexedDB).
 const STORES = { kv: 'key', items: 'key', cards: 'id', history: 'id', totals: 'date', photos: 'id', friends: 'id' };
 let opening;

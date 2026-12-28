@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Sealed produkty: katalóg a ceny Cardmarketu (feed/ dopĺňa každý deň GitHub Actions), hľadanie a čítanie obalu.
 import { getKV, setKV } from './store.js';
 

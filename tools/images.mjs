@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Dopĺňa, čo v databázach chýba:
 //   feed/images.json  { idKarty: "p:cesta" | "t:idTCGplayer" | "d:cesta" }  náhradné obrázky (skratky rozbaľuje js/api.js)
 //   feed/extra.json   { pics: { idProduktu: "t:id" }, codes: { čiarovýKód: [idProduktu] } }

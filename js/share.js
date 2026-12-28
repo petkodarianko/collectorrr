@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Zdieľanie zbierky odkazom: celý obsah je v časti adresy za #, takže ho nedostane žiadny server.
 const MAX = 3e6, VER = 1;
 

@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Denne sťahuje verejný katalóg a cenník Cardmarketu a robí z nich malé súbory pre aplikáciu:
 //   feed/products.json  { at, cats: [názov], items: [[idProduktu, kategória, názov]] }
 //   feed/prices.json    { at, p: { idProduktu: [trend, najnižšia, priemer 7 dní, priemer 30 dní] } }

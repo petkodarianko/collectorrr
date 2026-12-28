@@ -1,6 +1,6 @@
 // © 2026 Darian. Všetky práva vyhradené.
 // Aplikácia funguje aj bez internetu. Pri zmene súborov vo vendor/, data/ alebo fonts/ zvýš číslo verzie.
-const SHELL = 'shell-3', IMAGES = 'images-1', MAX_IMAGES = 3000;
+const SHELL = 'shell-4', IMAGES = 'images-1', MAX_IMAGES = 3000;
 const CORE = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'js/app.js', 'js/api.js', 'js/barcode.js', 'js/chart.js', 'js/config.js', 'js/legal.js', 'js/looks.js', 'js/match.js', 'js/multi.js', 'js/page.js', 'js/page-worker.js', 'js/portfolio.js', 'js/prices.js', 'js/products.js', 'js/scan.js', 'js/share.js', 'js/social.js', 'js/store.js', 'js/ui.js', 'js/vision.js',
   'fonts/onest-latin-wght-normal.woff2', 'fonts/onest-latin-ext-wght-normal.woff2', 'icons/icon-192.png', 'feed/products.json', 'feed/prices.json', 'feed/images.json', 'feed/extra.json', 'vendor/tesseract/tesseract.esm.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

@@ -1,3 +1,4 @@
+// © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Vizuálny odtlačok karty: malá farebná mozaika. Podobnosť dvoch odtlačkov je -1..1.
 export const GW = 12, GH = 16, DIM = GW * GH * 3, SCALE = 320;
 // funguje aj vo workeri, kde nie je document
