@@ -125,11 +125,13 @@ async function pageLoop(hooks, my) {
 // Produkt: kamera priebežne hľadá čiarový kód, spúšť prečíta nápisy na obale.
 let productRun = 0, lastCode = null;
 async function productLoop(hooks, my) {
-  const me = ++productRun;
+  const me = ++productRun; let near = false;
   while (my === run && me === productRun && mode === 'product') {
     await new Promise(r => setTimeout(r, 160));
     if (paused || busy || document.hidden || mode !== 'product') continue;
-    const c = V.grabRegion($('video'), null, 1280); if (!c) continue;
+    // Striedavo celý záber a rámček v plnom rozlíšení, aby kód šiel prečítať aj z diaľky.
+    near = !near;
+    const c = V.grabRegion($('video'), near ? $('frame') : null, near ? 1920 : 1280); if (!c) continue;
     try {
       const code = await readCode(c);
       if (!code || code === lastCode || me !== productRun || my !== run || mode !== 'product') continue;
