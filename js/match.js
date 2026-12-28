@@ -106,6 +106,7 @@ export function findCandidates(index, { numberText = '', nameText = '', looks = 
   return [...all.filter(r => r.visual !== null), ...all.filter(r => r.visual === null).slice(0, limit)];
 }
 
+const REPRINTS = new Set(['30th-c', 'cel25cc']);
 // Spojí text s podobnosťou obrázka (visual: -1..1, null = kartu nemáme v obrazovom indexe).
 export function decide(cands) {
   const ranked = cands.map(c => ({ ...c, final: c.score + (c.visual ?? .45) * 80 })).sort((a, b) => b.final - a.final);
@@ -118,5 +119,31 @@ export function decide(cands) {
   const sure = byLook
     || (a.visual !== null && a.visual >= .45 && a.totalHit && gap >= 25)
     || (a.visual === null && a.totalHit && a.name >= .7 && gap >= 12);
+  // Výročné reprinty majú vytlačené aj pôvodné číslo, text ich od originálu neodlíši. Vtedy vyberie používateľ.
+  const twin = sure && !REPRINTS.has(a.card.set) && ranked.find(r => REPRINTS.has(r.card.set) && r.visual >= .6 && r.visual > (a.visual ?? 0) - .13 && norm(r.card.name) === norm(a.card.name));
+  if (twin) return { ranked: twin.visual > a.visual ? [twin, ...ranked.filter(r => r !== twin)] : [a, twin, ...ranked.filter(r => r !== a && r !== twin)], sure: false, byLook: false };
   return { ranked, sure, byLook };
 }
+
+/* ---------- ručné hľadanie ---------- */
+// Slová v ľubovoľnom poradí: "umbreon mep", "110 umbreon", "pikachu 30th", "025/165".
+const tokens = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’.]/g, '').match(/[a-z]+|\d+(?:st|nd|rd|th)?|[^\x00-\x7f]+/g) ?? [];
+export function makeSearch(cards, sets) {
+  const setHay = new Map([...sets].map(([id, s]) => [id, `${tokens(s.name).join(' ')} ${tokens(id).join(' ')}`]));
+  const hay = cards.map(c => ` ${tokens(c.name).join(' ')} ${tokens(c.localId).join(' ')} ${tokens(normNumber(c.localId)).join(' ')} ${setHay.get(c.set) ?? ''} `);
+  return q => {
+    const frac = q.match(/([a-z]*\d+)\s*\/\s*[a-z]*(\d+)/i), w = tokens(frac ? q.replace(frac[0], ' ') : q), whole = norm(q), hits = [];
+    if (!frac && !w.length) return [];
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      if (frac && (normNumber(c.localId) !== normNumber(frac[1]) || (sets.get(c.set)?.official !== +frac[2] && !/^[a-z]/i.test(frac[1])))) continue;
+      if (!w.every(x => hay[i].includes(' ' + x))) continue;
+      const n = norm(c.name);
+      hits.push([(n === whole ? 0 : whole && n.startsWith(whole) ? 2 : 4) + w.reduce((s, x) => s + (hay[i].includes(` ${x} `) ? 0 : 3), 0), i]);
+    }
+    if (!hits.length && whole.length > 3 && !frac) for (let i = 0; i < cards.length; i++) { const n = norm(cards[i].name), d = n.includes(whole) ? 0 : n.length >= whole.length - 1 ? substringDistance(whole, n) : 9; if (d <= (whole.length > 6 ? 2 : 1)) hits.push([d, i]); }
+    return hits.sort((a, b) => a[0] - b[0] || b[1] - a[1]).map(h => cards[h[1]]);
+  };
+}
+makeSearch.words = tokens;
+makeSearch.test = (words, text) => { if (!words.length) return true; const h = ' ' + tokens(text).join(' '); return words.every(w => h.includes(' ' + w)); };

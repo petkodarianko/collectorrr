@@ -40,8 +40,16 @@ function strip(card, [x, y, w, h], width, mode) {
 const read = async c => (await (await loadOCR()).recognize(c)).data.text;
 
 // Číslo je dole vľavo (nové karty) alebo dole vpravo (staršie); názov je hore.
-export const readNumber = (card, mode = 0) => read(strip(card, [.02, .905, .96, .085], 1500, mode));
+// Číslo je pri nových kartách vľavo, pri starších vpravo. Najprv celý pás, potom zväčšené polovice bez textu z druhej strany.
+export async function readNumber(card, mode = 0) {
+  if (mode === 0) return read(strip(card, [.02, .905, .96, .085], 1500, 0));
+  const half = x => read(strip(card, [x, .925, .43, .055], 1100, mode - 1));
+  return `${await half(.03)}\n${await half(.55)}`;
+}
 export const readName = (card, mode = 0) => read(strip(card, [.03, .025, .94, .095], 1000, mode));
+
+// Obal produktu: veľké nápisy kdekoľvek na zábere, v dvoch úpravách kontrastu.
+export async function readBox(c) { let t = ''; for (const mode of [0, 2, 1]) t += '\n' + await read(strip(c, [0, 0, 1, 1], Math.min(1400, Math.max(900, c.width)), mode)); return t; }
 
 /* ---------- Výrez karty ---------- */
 // Nájde kartu na jednofarebnejšom podklade; vráti obdĺžnik alebo null.
@@ -82,6 +90,16 @@ export function grabFrame(video, frameEl) {
   return { card: crop(wide, at), looks: photoLooks(wide, at, hit ? .02 : .035) };
 }
 
+// Celý viditeľný obraz, alebo jeho časť v rámčeku.
+export function grabRegion(video, frameEl, max = 1800) {
+  const v = video.getBoundingClientRect(), f = (frameEl ?? video).getBoundingClientRect(), vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !v.width) return null;
+  const k = Math.max(v.width / vw, v.height / vh), ox = (v.width - vw * k) / 2, oy = (v.height - vh * k) / 2;
+  const x = Math.max(0, (f.left - v.left - ox) / k), y = Math.max(0, (f.top - v.top - oy) / k), w = Math.min(vw - x, f.width / k), h = Math.min(vh - y, f.height / k), s = Math.min(1, max / Math.max(w, h)), c = canvas(w * s, h * s);
+  ctx2d(c).drawImage(video, x, y, w, h, 0, 0, c.width, c.height);
+  return c;
+}
+
 // Fotka z galérie alebo natívneho fotoaparátu.
 export async function openPhoto(file, max = 3000) {
   const url = URL.createObjectURL(file);
@@ -102,7 +120,8 @@ export async function fromFile(file) {
 
 /* ---------- Kamera ---------- */
 export async function openCamera(video, deviceId) {
-  const size = { width: { ideal: 3840 }, height: { ideal: 2160 } };
+  // Android pri 4K často spomalí obraz, 1440p stačí aj na prečítanie čísla karty.
+  const size = /Android/.test(navigator.userAgent) ? { width: { ideal: 2560 }, height: { ideal: 1440 } } : { width: { ideal: 3840 }, height: { ideal: 2160 } };
   const get = v => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...v } });
   let stream;
   try { stream = await get(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }); }

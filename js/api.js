@@ -1,5 +1,5 @@
 // TCGdex: otvorená databáza všetkých kariet a edícií, nové edície pribúdajú automaticky.
-import { getKV, setKV } from './store.js';
+import { getKV, setKV, all, put, del } from './store.js';
 import { LookIndex, signature, DIM } from './looks.js';
 const API = 'https://api.tcgdex.net/v2';
 const DAY = 864e5;
@@ -18,7 +18,31 @@ async function json(url, tries = 3) {
   }
 }
 
-export const img = (card, q = 'low') => card?.image ? `${card.image}/${q}.webp` : null;
+// Obrázok karty: TCGdex, inak náhradný zdroj z feed/images.json, inak vlastná fotka používateľa.
+const spare = new Map(), photos = new Map();
+const SPARE = { p: (x, hi) => `https://images.pokemontcg.io/${x}${hi ? '_hires' : ''}.png`, t: (x, hi) => `https://tcgplayer-cdn.tcgplayer.com/product/${x}_${hi ? 'in_1000x1000' : '200w'}.jpg`,
+  d: (x, hi) => `https://assets.tcgdex.net/${x}/${hi ? 'high' : 'low'}.webp` };
+const spareUrl = (x, hi) => x && SPARE[x[0]]?.(x.slice(2), hi);
+export function img(card, q = 'low') {
+  if (!card) return null;
+  if (card.image) return `${card.image}/${q}.webp`;
+  return spareUrl(card.pic ?? spare.get(card.id ?? card.cardId), q === 'high') ?? photos.get(card.id ?? card.cardId)?.thumb ?? null;
+}
+export const ownPhoto = id => photos.has(id);
+export async function dropPhoto(id) { photos.delete(id); await del('photos', id); }
+export async function loadPictures() {
+  for (const p of await all('photos').catch(() => [])) photos.set(p.id, p);
+  const r = await fetch(new URL('../feed/images.json', import.meta.url)).catch(() => null);
+  if (r?.ok) for (const [id, x] of Object.entries(await r.json())) spare.set(id, x);
+}
+// Vlastná fotka: slúži ako obrázok a pri karte bez odtlačku aj na ďalšie rozpoznávanie.
+export async function savePhoto(id, shot, sig, ix) {
+  const w = 300, c = Object.assign(document.createElement('canvas'), { width: w, height: Math.round(w * shot.height / shot.width) });
+  c.getContext('2d').drawImage(shot, 0, 0, c.width, c.height);
+  const row = { id, thumb: c.toDataURL('image/jpeg', .8), sig: sig ? [...sig] : null, dim: DIM, at: Date.now() };
+  photos.set(id, row); await put('photos', row);
+  if (sig && ix && !ix.has.has(id)) ix.add([id], new Int8Array(sig));
+}
 
 // Karty z mobilnej hry TCG Pocket neexistujú fyzicky, preto ich vynechávame.
 async function download(lang) {
@@ -77,6 +101,8 @@ export async function loadLooks() {
   ix.add(ids, new Int8Array(buf));
   const extra = await getKV('looks');
   if (extra?.dim === DIM) ix.add(extra.ids, extra.bytes);
+  const mine = (await all('photos').catch(() => [])).filter(p => p.sig && p.dim === DIM && !ix.has.has(p.id));
+  if (mine.length) { const b = new Int8Array(mine.length * DIM); mine.forEach((p, i) => b.set(p.sig, i * DIM)); ix.add(mine.map(p => p.id), b); }
   return ix;
 }
 
@@ -87,7 +113,7 @@ export async function learnNew(ix, cards) {
   learning = true; let learned = 0;
   try {
     const failed = await getKV('looksFailed') ?? {}, now = Date.now();
-    const todo = cards.filter(c => c.image && !ix.has.has(c.id) && !(now - failed[c.id] < 3 * DAY));
+    const todo = cards.filter(c => img(c)?.startsWith('https:') && !ix.has.has(c.id) && !(now - failed[c.id] < 3 * DAY));
     for (let i = 0; i < todo.length; i += 40) {
       const ids = [], rows = [];
       await pool(todo.slice(i, i + 40), 4, async c => {

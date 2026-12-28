@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Collector</title>
-<meta name="description" content="Naskenuj Pokémon kartu, zisti jej cenu v eurách a pridaj ju do portfólia.">
-<meta name="theme-color" content="#c8202f">
+<meta name="description" content="Naskenuj Pokémon kartu alebo zapečatený produkt, zisti cenu v eurách a sleduj hodnotu svojej zbierky.">
+<meta name="author" content="Darian">
+<meta name="theme-color" content="#f3f4f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d13" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Collector">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -17,36 +20,49 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<main id="view"></main>
+<main id="view">
+  <div id="top"></div>
+  <!-- Vyhľadávanie je stále to isté políčko. Nikdy sa neprekresľuje, inak by klávesnica pri písaní zmizla. -->
+  <form id="find" role="search" hidden>
+    <div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Hľadať"><button type="button" data-act="q-clear" id="q-clear" aria-label="Vymazať hľadanie" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
+    <div id="filters"></div>
+  </form>
+  <div id="body"></div>
+</main>
 <nav id="tabs" aria-label="Hlavná navigácia">
-  <button data-act="tab" data-tab="portfolio"><svg viewBox="0 0 24 24"><path d="M4 4h6v7H4zM14 4h6v7h-6zM4 13h6v7H4zM14 13h6v7h-6z"/></svg>Portfólio</button>
-  <button data-act="scan" class="lens" aria-label="Skenovať kartu"><i></i><span>Skenovať</span></button>
+  <button data-act="tab" data-tab="portfolio"><svg viewBox="0 0 24 24"><path d="M4 4h7v9H4zM14 4h6v5h-6zM14 12h6v8h-6zM4 16h7v4H4z"/></svg>Zbierka</button>
   <button data-act="tab" data-tab="browse"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>Databáza</button>
+  <button data-act="scan" class="lens" aria-label="Skenovať"><i><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h8v8H8z"/></svg></i></button>
+  <button data-act="tab" data-tab="friends"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 2.5-6 6-6s6 2 6 6M15.5 5a3.5 3.5 0 0 1 0 6.5M17 14.5c2.5.6 4 2.5 4 5.5"/></svg>Priatelia</button>
+  <button data-act="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Viac</button>
 </nav>
 
-<section id="scanner" hidden aria-label="Skener">
+<section id="scanner" hidden aria-label="Skener" data-mode="one">
   <div class="s-view">
   <video id="video" playsinline muted autoplay></video>
   <canvas id="still" hidden></canvas>
   <div id="over"></div>
   <div class="s-top"><button data-act="close-scan" class="pill">Hotovo</button><button data-act="new-pack" class="pill" id="pack"></button></div>
   <div id="frame"><b></b><b></b><b></b><b></b></div>
+  <div class="s-side"><button data-act="torch" id="torch" class="round" aria-label="Svetlo" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M13 3 6 13h5l-1 8 7-11h-5z"/></svg></button><button data-act="zoom" id="zoom" class="round" aria-label="Priblíženie" hidden>1×</button></div>
   <p id="hint" role="status"></p>
   </div>
   <div class="s-bottom">
-    <div class="modes" role="group" aria-label="Režim skenovania"><button data-act="mode" data-m="one" aria-pressed="true">Jedna karta</button><button data-act="mode" data-m="page" aria-pressed="false">Celá strana</button></div>
+    <div class="modes seg" role="group" aria-label="Čo skenujem"><button data-act="mode" data-m="one" aria-pressed="true">Karta</button><button data-act="mode" data-m="page" aria-pressed="false">Celá strana</button><button data-act="mode" data-m="product" aria-pressed="false">Produkt</button></div>
     <div id="result" aria-live="polite"></div>
     <div class="s-tools">
       <label class="tool"><input type="file" id="photo" accept="image/*" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/></svg>Fotka</label>
-      <button data-act="shoot" id="shoot" aria-label="Odfotiť kartu"></button>
+      <button data-act="shoot" id="shoot" aria-label="Odfotiť"></button>
       <button data-act="lens" class="tool"><svg viewBox="0 0 24 24"><path d="M5 9a8 8 0 0 1 14 0M19 4v5h-5M19 15a8 8 0 0 1-14 0M5 20v-5h5"/></svg>Objektív</button>
     </div>
   </div>
 </section>
 
 <dialog id="sheet"><div id="sheet-body"></div></dialog>
-<div id="toast" role="status"></div>
-<noscript>Collector potrebuje zapnutý JavaScript.</noscript>
+<dialog id="finder"><form id="finder-form" method="dialog"><div class="head"><h2 id="finder-title"></h2><button type="button" class="close" data-act="finder-close" aria-label="Zavrieť"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="fq" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Hľadať v databáze"></div></form><div id="finder-list"></div></dialog>
+<div id="toast" role="status" popover="manual"></div>
+<noscript>Aplikácia potrebuje zapnutý JavaScript.</noscript>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

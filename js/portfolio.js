@@ -2,8 +2,9 @@
 import * as db from './store.js';
 import { fetchCard, usdEur, pool } from './api.js';
 import { priceOf, versionsOf } from './prices.js';
+import * as Products from './products.js';
 
-export const items = new Map();    // "cardId|variant" -> { key, cardId, variant, qty, addedAt, addPrice, lang, name, image, setName, localId }
+export const items = new Map();    // "cardId|variant" -> { key, cardId, variant, qty, trade, addedAt, addPrice, lang, name, image, setName, localId }; sealed produkt má cardId "p:číslo"
 export const details = new Map();  // cardId -> detail karty s cenami
 export const history = new Map();  // cardId -> { id, points: { "2026-01-31": { normal: 1.2 } } }
 export let totals = [];            // [{ date, value }]
@@ -21,19 +22,20 @@ export async function load() {
 }
 
 export const price = (cardId, variant) => {
-  const now = priceOf(details.get(cardId), variant, rate);
+  const now = Products.isProduct(cardId) ? Products.price(cardId) : priceOf(details.get(cardId), variant, rate);
   if (now) return now;
   const pts = Object.entries(history.get(cardId)?.points ?? {}).sort((a, b) => a[0] < b[0] ? 1 : -1).find(([, p]) => p[variant] > 0);
   return pts ? { eur: pts[1][variant], source: 'posledná známa cena', updated: pts[0] } : null;
 };
-export const value = () => [...items.values()].reduce((s, i) => s + (price(i.cardId, i.variant)?.eur ?? 0) * i.qty, 0);
-export const count = () => [...items.values()].reduce((s, i) => s + i.qty, 0);
+const of = kind => [...items.values()].filter(i => !kind || (kind === 'product') === Products.isProduct(i.cardId));   // kind: 'card' | 'product' | nič = všetko
+export const value = kind => of(kind).reduce((s, i) => s + (price(i.cardId, i.variant)?.eur ?? 0) * i.qty, 0);
+export const count = kind => of(kind).reduce((s, i) => s + i.qty, 0);
 export const owned = cardId => [...items.values()].reduce((s, i) => i.cardId === cardId ? s + i.qty : s, 0);
 
 // Zmena cien oproti chvíli pridania; karty bez ceny pri pridaní sa nerátajú.
-export function gain() {
+export function gain(kind) {
   let now = 0, then = 0;
-  for (const i of items.values()) {
+  for (const i of of(kind)) {
     const p = price(i.cardId, i.variant)?.eur;
     if (p != null && i.addPrice != null) { now += p * i.qty; then += i.addPrice * i.qty; }
   }
@@ -59,7 +61,8 @@ export async function getDetail(cardId, lang, maxAge = 6 * 36e5) {
 
 async function record(cardId) {
   const d = details.get(cardId), p = {};
-  for (const { key: v } of d.versions) { const x = priceOf(d, v, rate); if (x) p[v] = x.eur; }
+  if (Products.isProduct(cardId)) { const x = Products.price(cardId); if (x) p.sealed = x.eur; }
+  else for (const { key: v } of d.versions) { const x = priceOf(d, v, rate); if (x) p[v] = x.eur; }
   if (!Object.keys(p).length) return;
   const h = history.get(cardId) ?? { id: cardId, points: {} };
   h.points[today()] = p;
@@ -67,10 +70,10 @@ async function record(cardId) {
   await db.put('history', h);
 }
 export async function saveTotal() {
-  const row = { date: today(), value: Math.round(value() * 100) / 100 };
+  const cents = x => Math.round(x * 100) / 100, row = { date: today(), value: cents(value()), products: cents(value('product')) };
   if (!items.size && !totals.length) return;
   const last = totals.at(-1);
-  if (last?.date === row.date) last.value = row.value; else totals.push(row);
+  if (last?.date === row.date) Object.assign(last, row); else totals.push(row);
   await db.put('totals', row);
 }
 
@@ -81,12 +84,17 @@ export async function change(card, variant, delta, lang) {
     const p = price(card.id, variant)?.eur ?? null;
     // Priemerná cena pri pridaní, aby zmena hodnoty sedela aj pri viacerých kusoch.
     const addPrice = !old ? p : delta > 0 && p != null && old.addPrice != null ? (old.addPrice * old.qty + p * delta) / qty : old.addPrice ?? p;
-    const it = { key, cardId: card.id, variant, addedAt: old?.addedAt ?? Date.now(), lang: old?.lang ?? lang, name: card.name, image: card.image ?? old?.image, setName: card.set?.name ?? old?.setName ?? '', localId: card.localId, qty, addPrice };
+    const it = { key, cardId: card.id, variant, addedAt: old?.addedAt ?? Date.now(), lang: old?.lang ?? lang, name: card.name, image: card.image ?? old?.image, setName: card.set?.name ?? old?.setName ?? '', localId: card.localId, qty, trade: Math.min(old?.trade ?? 0, qty), addPrice };
     items.set(key, it);
     await db.put('items', it);
-    if (details.has(card.id)) await record(card.id);
+    if (details.has(card.id) || Products.isProduct(card.id)) await record(card.id);
   }
   await saveTotal();
+}
+// Koľko kusov je na výmenu.
+export async function setTrade(key, n) {
+  const i = items.get(key); if (!i) return;
+  i.trade = Math.max(0, Math.min(i.qty, n)); await db.put('items', i);
 }
 
 // Karta pridaná bez internetu dostane nákupnú cenu, keď sa prvýkrát podarí zistiť.
@@ -101,7 +109,8 @@ let running = null;
 export function refresh(onProgress, maxAge = 6 * 36e5) {
   return running ??= (async () => {
     rate = await usdEur() ?? rate;
-    const langs = new Map([...items.values()].map(i => [i.cardId, i.lang]));
+    for (const id of new Set(of('product').map(i => i.cardId))) if (Products.price(id)) { await record(id); await fillAddPrice(id); }
+    const langs = new Map(of('card').map(i => [i.cardId, i.lang]));
     const todo = [...langs.keys()].filter(id => !(Date.now() - details.get(id)?.fetchedAt < maxAge));
     let done = 0, failed = 0;
     await pool(todo, 6, async id => {

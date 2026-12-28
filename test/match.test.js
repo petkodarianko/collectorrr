@@ -40,3 +40,9 @@ test('istota', () => {
   assert.equal(d('025/165', '').sure, false);
   assert.equal(d('', 'Charizard').sure, false);
 });
+
+test('výročný reprint s pôvodným číslom sa nepridá naslepo', () => {
+  const o = { card: { id: 'dp6-43', set: 'dp6', name: 'Raichu' }, visual: .86, score: 92, name: 1, totalHit: true }, r = { card: { id: '30th-c-010', set: '30th-c', name: 'Raichu' }, visual: .94, score: 37, name: 1, totalHit: false };
+  const d = decide([o, r]); assert.equal(d.sure, false); assert.equal(d.ranked[0].card.id, '30th-c-010');
+  assert.equal(decide([o]).sure, true);
+});
