@@ -4,13 +4,14 @@ import { warp, overlap } from './multi.js';
 import { photoLooks, shifts, canvas } from './looks.js';
 
 const $ = id => document.getElementById(id), SVG = 'http://www.w3.org/2000/svg', RATIO = 63 / 88;
-let worker = null, db = null, tracks = [], sent = 0, pending = null, frozen = null, prev = null, turn = 0, idleAt = 0, serial = 0;
+let worker = null, onBox = null, db = null, tracks = [], sent = 0, pending = null, frozen = null, prev = null, turn = 0, idleAt = 0, serial = 0;
 const live = canvas(1, 1);
 
 function start(d) {
   if (!worker) {
     worker = new Worker(new URL('./page-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
+      if (data.box) return onBox?.(data);
       if (!pending || data.n !== pending.n) return;
       if (data.hit) add(data.hit); else { if (data.error) console.warn(data.error); pending = null; idleAt = performance.now(); }
     };
@@ -19,6 +20,8 @@ function start(d) {
   if (db?.byId !== d.byId) worker.postMessage({ cards: [...d.byId.values()].map(c => [c.id, { id: c.id, name: c.name }]) });
   db = d;
 }
+// Ten istý pomocník hľadá karty aj v krabici.
+export function pageWorker(d, onResult) { if (d) start(d); if (onResult) onBox = onResult; return worker; }
 export const learned = () => worker?.postMessage({ learned: true });
 export function reset() { tracks = []; pending = null; frozen = null; prev = null; sent++; $('over').replaceChildren(); $('still').hidden = true; $('shoot').classList.remove('on'); }
 export const isFrozen = () => !!frozen;
@@ -99,15 +102,16 @@ export function step(video, d, { label, onTracks }) {
 export const busy = () => !!pending;
 
 const nodes = new Map();
-function draw(list, label, src) {
+export function draw(list, label, src, act = 'page-card') {
   const box = $('over'), v = box.getBoundingClientRect();
+  if (!list.length && !box.firstChild) return;
   const k = src === frozen ? Math.min(v.width / src.width, v.height / src.height) : v.width / src.width, ox = (v.width - src.width * k) / 2, oy = (v.height - src.height * k) / 2;
   let svg = box.querySelector('svg');
   if (!svg) { box.replaceChildren(svg = document.createElementNS(SVG, 'svg')); nodes.clear(); }
   for (const [key, n] of nodes) if (!list.some(t => t.key === key)) { n.poly.remove(); n.tag.remove(); nodes.delete(key); }
   for (const t of list) {
     let n = nodes.get(t.key);
-    if (!n) { n = { poly: svg.appendChild(document.createElementNS(SVG, 'polygon')), tag: box.appendChild(document.createElement('button')) }; n.tag.dataset.act = 'page-card'; nodes.set(t.key, n); }
+    if (!n) { n = { poly: svg.appendChild(document.createElementNS(SVG, 'polygon')), tag: box.appendChild(document.createElement('button')) }; n.tag.dataset.act = act; nodes.set(t.key, n); }
     const q = t.quad.map(p => [p[0] * k + ox, p[1] * k + oy]);
     n.poly.setAttribute('points', q.map(p => p.map(x => x.toFixed(1)).join(',')).join(' '));
     n.tag.style.transform = `translate(${(q.reduce((s, p) => s + p[0], 0) / 4).toFixed(1)}px,${(q.reduce((s, p) => s + p[1], 0) / 4).toFixed(1)}px) translate(-50%,-50%)`;

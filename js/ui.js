@@ -33,6 +33,33 @@ export function toast(t) {
   el.classList.add('on'); toastT = setTimeout(() => el.classList.remove('on'), 3400);
 }
 export function openSheet(html) { $('sheet-body').innerHTML = html; if (!$('sheet').open) { $('sheet').showModal(); $('sheet-body').scrollTop = 0; } }
+// Otázka áno/nie. Zavretie mimo tlačidiel znamená nie.
+export function ask({ title, text, yes, no }) {
+  const d = $('ask'); if (d.open) return Promise.resolve(false);
+  d.returnValue = '';
+  d.firstElementChild.innerHTML = `<h2 id="ask-title">${esc(title)}</h2><p>${esc(text)}</p><div class="btns"><button class="btn alt" value="" autofocus>${esc(no)}</button><button class="btn danger" value="yes">${esc(yes)}</button></div>`;
+  d.showModal();
+  return new Promise(r => d.addEventListener('close', () => r(d.returnValue === 'yes'), { once: true }));
+}
+
+/* ---------- vzhľad ---------- */
+export const theme = () => document.documentElement.dataset.theme ?? '';
+export function setTheme(t) { try { t ? localStorage.setItem('theme', t) : localStorage.removeItem('theme'); } catch { /* bez úložiska platí do zavretia */ } window.applyTheme(t); }
+
+/* ---------- zvuk ---------- */
+// Krátke pípnutie, aby si pri hádzaní kariet do krabice nemusel pozerať na telefón. Bez hodnoty len pripraví zvuk po klepnutí.
+let audio = null;
+export function beep(ok) {
+  try {
+    audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+    if (ok === undefined) return;
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(ok ? 880 : 330, t); if (ok) o.frequency.setValueAtTime(1320, t + .07);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .22);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .24);
+  } catch { /* zvuk nie je nutný */ }
+}
 export const closeSheet = () => $('sheet').open && $('sheet').close();
 export const head = (title, sub = '') => `<div class="head"><div><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button class="close" data-act="close-sheet" aria-label="Zavrieť">${icon('close')}</button></div>`;
 

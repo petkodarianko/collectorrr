@@ -3,6 +3,7 @@ import * as P from './portfolio.js';
 import * as db from './store.js';
 import * as Scan from './scan.js';
 import * as Page from './page.js';
+import * as Box from './box.js';
 import * as Products from './products.js';
 import * as Social from './social.js';
 import { loadDatabase, loadLooks, learnNew, loadPictures, savePhoto, ownPhoto, dropPhoto, img } from './api.js';
@@ -11,7 +12,7 @@ import { variantLabel, defaultVariant } from './prices.js';
 import { drawChart } from './chart.js';
 import { APP } from './config.js';
 import { LEGAL } from './legal.js';
-import { $, esc, eur, signed, karty, produkty, kusy, icon, art, toast, openSheet, closeSheet, head, put, isIOS, isAndroid, inApp, installed, copy } from './ui.js';
+import { $, esc, eur, signed, karty, produkty, kusy, icon, art, toast, openSheet, closeSheet, ask, theme, setTheme, beep, head, put, isIOS, isAndroid, inApp, installed, copy } from './ui.js';
 
 const { isProduct } = Products;
 const LANGS = { en: 'Angličtina', de: 'Nemčina', fr: 'Francúzština', es: 'Španielčina', it: 'Taliančina', pt: 'Portugalčina' };
@@ -164,22 +165,32 @@ function itemSheet(id, loading, failed) {
 const hint = t => { if ($('hint').textContent !== t) $('hint').textContent = t; };
 const packTotal = () => S.pack.reduce((s, x) => s + (P.price(x.id, x.variant)?.eur ?? 0), 0);
 const drawPack = () => { $('pack').textContent = Scan.mode === 'product' ? `${produkty(P.count('product'))}, ${eur(P.value('product'))}` : S.pack.length ? `Balíček: ${karty(S.pack.length)}, ${eur(packTotal())}` : 'Balíček: 0 kariet'; };
+const boxOn = () => Scan.mode === 'box';
 const paint = html => { delete $('result').dataset.page; $('result').innerHTML = html; };
 function drawResult() {
   if (Scan.mode === 'page') return drawFound();
   const r = S.result, prod = Scan.mode === 'product';
   drawPack();
+  if (boxOn()) return drawBox();
   if (!r) return paint(`<p class="idle">${prod ? 'Namier na čiarový kód. Ak ho nemáš po ruke, odfoť prednú stranu balenia aj s nápismi.' : `${APP.scanner} je pripravený. Polož kartu na jednofarebný podklad a namier na ňu fotoaparát.`}</p>`);
-  if (r.pick) return paint(`<p><b>${r.pick.length ? (prod ? 'Ktorý produkt to je?' : 'Ktorá karta to je?') : prod ? 'Balenie som nerozpoznal.' : 'Kartu som nerozpoznal.'}</b></p>${r.pick.length ? `<div class="picks">${r.pick.map(c => `<button data-act="pick" data-id="${esc(c.id)}">${art(c)}<b>${esc(c.name)}</b>${prod ? eur(Products.price(c.id)?.eur) : `${esc(setName(c))} ${esc(c.localId)}`}</button>`).join('')}</div>` : ''}
-    <div class="row"><button class="chip" data-act="manual">Nájsť podľa názvu</button><button class="chip" data-act="rescan">Skúsiť znova</button></div>`);
+  if (r.pick) return paint(pickHtml(r));
+  paint(gotHtml(r));
+}
+function pickHtml(r) {
+  const prod = Scan.mode === 'product';
+  return `<p><b>${r.pick.length ? (prod ? 'Ktorý produkt to je?' : 'Ktorá karta to je?') : prod ? 'Balenie som nerozpoznal.' : 'Kartu som nerozpoznal.'}</b></p>${r.pick.length ? `<div class="picks">${r.pick.map(c => `<button data-act="pick" data-id="${esc(c.id)}">${art(c)}<b>${esc(c.name)}</b>${prod ? eur(Products.price(c.id)?.eur) : `${esc(setName(c))} ${esc(c.localId)}`}</button>`).join('')}</div>` : ''}
+    <div class="row"><button class="chip" data-act="manual">Nájsť podľa názvu</button><button class="chip" data-act="${boxOn() ? 'box-drop' : 'rescan'}">${boxOn() ? 'Vyradiť' : 'Skúsiť znova'}</button>${boxOn() ? '<button class="chip" data-act="box-back">Neskôr</button>' : ''}</div>`;
+}
+function gotHtml(r) {
   const id = r.card.id, d = P.details.get(id), q = P.items.get(`${id}|${r.variant}`)?.qty ?? 0;
-  paint(`<div class="got">${art(r.card)}<div><span class="t">${esc(r.card.name)}</span><small>${isProduct(id) ? esc(Products.TYPES[r.card.type] ?? '') : `${esc(setName(r.card))} ${esc(r.card.localId)}`}</small><small>${r.added ? `V zbierke${q > 1 ? ` ${q}×` : ''}` : 'Pridávam…'}</small></div><span class="price">${r.added ? eur(P.price(id, r.variant)?.eur) : '…'}</span></div>
-    ${r.added ? `<div class="row">${d?.versions.length > 1 ? d.versions.map(({ key: v }) => `<button class="chip" data-act="variant" data-v="${esc(v)}" aria-pressed="${v === r.variant}">${esc(label(v))}</button>`).join('') : ''}<button class="chip" data-act="again">Ešte ${isProduct(id) ? 'jeden' : 'jedna'}</button><button class="chip" data-act="wrong">Je to ${isProduct(id) ? 'iný' : 'iná'}</button><button class="chip" data-act="undo">Odobrať</button></div>` : ''}`);
+  return `<div class="got">${art(r.card)}<div><span class="t">${esc(r.card.name)}</span><small>${isProduct(id) ? esc(Products.TYPES[r.card.type] ?? '') : `${esc(setName(r.card))} ${esc(r.card.localId)}`}</small><small>${r.added ? `V zbierke${q > 1 ? ` ${q}×` : ''}` : 'Pridávam…'}</small></div><span class="price">${r.added ? eur(P.price(id, r.variant)?.eur) : '…'}</span></div>
+    ${r.added ? `<div class="row">${d?.versions.length > 1 ? d.versions.map(({ key: v }) => `<button class="chip" data-act="variant" data-v="${esc(v)}" aria-pressed="${v === r.variant}">${esc(label(v))}</button>`).join('') : ''}<button class="chip" data-act="again">Ešte ${isProduct(id) ? 'jeden' : 'jedna'}</button><button class="chip" data-act="wrong">Je to ${isProduct(id) ? 'iný' : 'iná'}</button><button class="chip" data-act="undo">Odobrať</button></div>` : ''}`;
 }
 const flash = () => { $('frame').classList.remove('hit'); void $('frame').offsetWidth; $('frame').classList.add('hit'); navigator.vibrate?.(30); };
-async function add(card, shot) {
-  const r = S.result = { card, variant: 'normal', added: false, shot };
-  flash(); hint('Mám ju! Polož ďalšiu kartu.'); drawResult();
+async function add(card, shot, slot = {}) {
+  const r = S.result = Object.assign(slot, { card, variant: 'normal', added: false, shot, pick: null });
+  if (boxOn()) { if (!B.list.includes(r)) B.list.unshift(r); hint(`Mám ju: ${card.name}`); } else { flash(); hint('Mám ju! Polož ďalšiu kartu.'); }
+  drawResult();
   let d = null;
   try { d = await P.getDetail(card.id, S.lang); } catch { hint('Cenu doplním, keď bude internet.'); }
   r.variant = defaultVariant(d);
@@ -187,7 +198,8 @@ async function add(card, shot) {
   r.added = true;
   S.pack.push({ id: card.id, variant: r.variant });
   await db.setKV('pack', S.pack);
-  if (S.result === r) drawResult(); else drawPack();
+  if (S.result === r || boxOn()) drawResult(); else drawPack();
+  return r;
 }
 async function addProduct(p, shot) {
   if (S.code) { await Products.learnCode(S.code, p.id); S.code = null; }
@@ -204,7 +216,7 @@ async function learnFrom(card, shot) {
 }
 const hooks = {
   db: () => S.index && S.looks && { index: S.index, looks: S.looks, byId: S.byId }, hint,
-  get page() { return pageHooks; },
+  get page() { return pageHooks; }, get box() { return boxHooks; },
   onSure: add,
   onUnsure(cards, shot) { S.result = { pick: cards, shot }; hint(cards.length ? 'Vyber správnu kartu' : 'Nájdi ju podľa názvu, nabudúce ju už spoznám'); drawResult(); },
   onProduct({ code, text, shot }) {
@@ -219,6 +231,45 @@ const hooks = {
     hint(S.result.pick.length ? 'Vyber správny produkt' : 'Nápisy som neprečítal, nájdi produkt podľa názvu'); drawResult();
   },
   caps({ torch, zoom }) { $('torch').hidden = !torch; $('torch').setAttribute('aria-pressed', false); $('zoom').hidden = !zoom; $('zoom').textContent = '1×'; },
+};
+
+/* ---------- skener: krabica ---------- */
+// list: karty z tejto krabice, najnovšia prvá. Istá karta { card, variant, added }, neistá { pick }.
+const B = { list: [], queue: Promise.resolve() };
+const small = (c, w) => { const k = document.createElement('canvas'); k.width = w; k.height = Math.round(w * c.height / c.width); k.getContext('2d').drawImage(c, 0, 0, k.width, k.height); return k; };
+function drawBox() {
+  const r = S.result, open = B.list.filter(x => x.pick).length;
+  $('shoot').classList.toggle('on', !Scan.isPaused()); $('shoot').setAttribute('aria-label', Scan.isPaused() ? 'Pokračovať' : 'Pozastaviť');
+  const top = !r ? `<p class="idle">Telefón polož na podstavec asi 25 cm nad krabicu. Karty púšťaj po jednej, obrázkom hore. Do zbierky sa pridajú samy.</p>`
+    : r.pick ? r.open ? pickHtml(r) : `<button class="got ask" data-act="box-open" data-i="${B.list.indexOf(r)}"><img src="${r.thumb}" alt=""><span><span class="t">Túto kartu neviem určiť</span><small>Klepni a vyber ju, alebo pokračuj a vráť sa k nej neskôr.</small></span></button>`
+      : gotHtml(r);
+  paint(`${top}${B.list.length && !(r?.pick && r.open) ? `<div class="found" aria-label="Karty z krabice">${B.list.slice(0, 60).map((x, i) => `<button data-act="box-open" data-i="${i}" aria-pressed="${x === r && !!x.open}" aria-label="${x.pick ? 'Neurčená karta' : esc(x.card.name)}">${x.pick ? `<span class="qty huh">?</span><span class="art"><img src="${x.thumb}" alt=""></span>` : art(x.card)}</button>`).join('')}</div>${open ? `<p class="huhs">${open === 1 ? 'Jedna karta čaká' : `${open} ${open < 5 ? 'karty čakajú' : 'kariet čaká'}`} na výber</p>` : ''}` : ''}`);
+}
+const boxHooks = {
+  toggle() { if (Scan.isPaused()) { Scan.resume(); hint('Púšťaj karty do krabice'); } else { Scan.pause(); hint('Pozastavené'); } drawBox(); },
+  onNote(w) { hint({ lost: 'Kartu nevidím celú. Posuň ju do záberu alebo pridaj svetlo.', back: 'Pripravené na ďalšiu kartu', ready: 'Púšťaj karty do krabice', fail: 'Obraz sa nedá spracovať. Zavri skener a otvor ho znova.' }[w]); },
+  onCards(cards, src, first) {
+    B.queue = B.queue.then(async () => {
+      for (const c of cards) {
+        // Po návrate do skenera leží v krabici karta, ktorá už je započítaná.
+        if (first && c.seen.some(s => S.pack.some(x => x.id === s.id))) { hint('Pokračujem, púšťaj ďalšie karty'); continue; }
+        Box.mark(c.quad, src, '…');
+        const shot = Box.cut(src, c.quad), out = await Scan.recognise(shot, hooks.db(), [0, 1, 2]).catch(() => null);
+        const cands = out?.ranked ?? [], keep = { card: small(shot.card, 420), looks: shot.looks };
+        if (out?.sure) {
+          beep(true); navigator.vibrate?.(30);
+          const card = cands[0].card; Box.mark(c.quad, src, '…', card.id);
+          add(card, keep).then(r => { if (S.result === r) Box.mark(c.quad, src, eur(P.price(card.id, r.variant)?.eur), card.id); }).catch(console.warn);
+        } else {
+          beep(false); Box.mark(c.quad, src, '?');
+          const ids = new Map(cands.slice(0, 8).filter(x => x.score > 20 || (x.visual ?? 0) > .3).map(x => [x.card.id, x.card]));
+          S.result = { pick: [...ids.values()], shot: keep, thumb: small(shot.card, 120).toDataURL('image/jpeg', .7) }; B.list.unshift(S.result);
+          hint('Túto si over neskôr, pokračuj ďalšou'); drawResult();
+        }
+        for (const x of B.list.slice(12)) if (!x.pick) x.shot = null;   // fotky istých kariet netreba držať v pamäti
+      }
+    }).catch(e => { console.warn(e); hint('Kartu sa nepodarilo prečítať. Polož ju znova.'); });
+  },
 };
 
 /* ---------- hľadanie v skeneri ---------- */
@@ -299,6 +350,7 @@ function installHelp() {
 function settings() {
   S.sheet = null;
   openSheet(`${head('Nastavenia')}${installHelp()}
+    <div class="set"><h3>Vzhľad</h3>${seg('theme', [['', 'Podľa telefónu'], ['light', 'Svetlý'], ['dark', 'Tmavý']], theme())}</div>
     <div class="set"><h3>O mne</h3><label class="l" for="me-name">Meno alebo prezývka</label><input id="me-name" class="field" autocomplete="nickname" maxlength="40" value="${esc(S.me.name)}"><label class="l" for="me-email">E-mail (nepovinný)</label><input id="me-email" class="field" type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120" value="${esc(S.me.email)}"><p style="margin:8px 0 0">Priateľom sa pošle, iba keď to pri zdieľaní zapneš.</p></div>
     <div class="set"><h3>Jazyk kariet</h3><p>Podľa neho sa číta názov karty.</p><select id="lang" class="field">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === S.lang ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="set"><h3>Ceny a databáza</h3><p>Ceny a nové edície sa obnovujú samy.${S.data ? ` Karty: ${new Date(S.data.at).toLocaleString('sk-SK', { dateStyle: 'medium', timeStyle: 'short' })}.` : ''}${Products.at ? ` Produkty: ${new Date(Products.at).toLocaleDateString('sk-SK', { dateStyle: 'medium' })}.` : ''}</p><button class="btn alt" data-act="refresh">Obnoviť teraz</button></div>
@@ -307,8 +359,8 @@ function settings() {
     <p class="src">© ${APP.year} ${esc(APP.author)}. Všetky práva vyhradené. Neoficiálna aplikácia, nie je spojená s Nintendo ani The Pokémon Company.</p>`);
 }
 function welcome() {
-  if (S.renewed) return openSheet(`${head('Zmenili sme názov a podmienky')}<p style="margin-top:10px">Collector sa volá ${esc(APP.name)}. Skener je ${esc(APP.scanner)} a tvoje portfólio ${esc(APP.portfolio)}. Zbierka zostala, ako bola.</p><p class="src">V <a href="#" data-act="legal" data-k="terms">podmienkach používania</a> je po novom presnejšie napísané, čo sa s aplikáciou nesmie robiť. Pokračovaním s nimi súhlasíš.</p><div class="btns"><button class="btn" data-act="agree">Súhlasím a pokračovať</button></div>`);
-  openSheet(`${head(`Vitaj v aplikácii ${esc(APP.name)}`)}<p style="margin-top:10px">Naskenuj kartu, celú stranu albumu alebo zapečatený produkt a sleduj, akú má tvoja zbierka hodnotu.</p>${installHelp()}
+  if (S.renewed) return openSheet(`<img class="logo" src="icons/logo.svg" width="64" height="64" alt="">${head('Zmenili sme názov a podmienky')}<p style="margin-top:10px">Collector sa volá ${esc(APP.name)}. Skener je ${esc(APP.scanner)} a tvoje portfólio ${esc(APP.portfolio)}. Zbierka zostala, ako bola.</p><p class="src">V <a href="#" data-act="legal" data-k="terms">podmienkach používania</a> je po novom presnejšie napísané, čo sa s aplikáciou nesmie robiť. Pokračovaním s nimi súhlasíš.</p><div class="btns"><button class="btn" data-act="agree">Súhlasím a pokračovať</button></div>`);
+  openSheet(`<img class="logo" src="icons/logo.svg" width="64" height="64" alt="">${head(`Vitaj v aplikácii ${esc(APP.name)}`)}<p style="margin-top:10px">Naskenuj kartu, celú stranu albumu alebo zapečatený produkt a sleduj, akú má tvoja zbierka hodnotu.</p>${installHelp()}
     <label class="l" for="me-name">Ako ťa majú vidieť priatelia?</label><input id="me-name" class="field" autocomplete="nickname" maxlength="40" placeholder="Meno alebo prezývka" value="${esc(S.me.name)}">
     <p class="src">Pokračovaním súhlasíš s <a href="#" data-act="legal" data-k="terms">podmienkami používania</a>. Zbierka zostáva v tvojom telefóne, viac v <a href="#" data-act="legal" data-k="privacy">ochrane súkromia</a>.</p>
     <div class="btns"><button class="btn" data-act="agree">Súhlasím a pokračovať</button></div>`);
@@ -354,21 +406,24 @@ const acts = {
   async wipe(b) {
     if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Klepni znova: naozaj všetko vymazať?'; return toast('Zmaže sa celá zbierka, fotky aj priatelia. Bez zálohy sa nedá obnoviť.'); }
     for (const s of ['items', 'cards', 'history', 'totals', 'photos', 'friends', 'kv']) await db.clear(s);
-    location.reload();
+    localStorage.clear(); location.reload();
   },
-  async qty(b) { await P.change(asCard(b.dataset.id), b.dataset.v, +b.dataset.n, S.lang); itemSheet(b.dataset.id, false, !P.details.get(b.dataset.id)); render(); },
+  async qty(b) {
+    if (+b.dataset.n < 0 && !await askRemove((anyById(b.dataset.id) ?? itemOf(b.dataset.id))?.name, b.dataset.v, P.items.get(`${b.dataset.id}|${b.dataset.v}`)?.qty ?? 1)) return;
+    await P.change(asCard(b.dataset.id), b.dataset.v, +b.dataset.n, S.lang); itemSheet(b.dataset.id, false, !P.details.get(b.dataset.id)); render();
+  },
   async trade(b) { const k = `${b.dataset.id}|${b.dataset.v}`; await P.setTrade(k, (P.items.get(k)?.trade ?? 0) + +b.dataset.n); itemSheet(b.dataset.id, false, !P.details.get(b.dataset.id)); render(); },
   async 'photo-del'(b) { const id = b.dataset.id; await dropPhoto(id); S.looks = null; initLooks().then(() => Page.learned()); itemSheet(id, false, !P.details.get(id)); render(); toast('Fotka je odstránená'); },
   'reload-db'() { S.dbError = S.prodError = false; render(); initData(true); initProducts(true); },
   async refresh(b) { b.disabled = true; b.textContent = 'Obnovujem…'; const ok = [await initData(true), await initProducts(true)].every(Boolean); await refreshPrices(0); toast(ok ? 'Hotovo, všetko je aktuálne' : 'Databázu sa nepodarilo obnoviť'); if ($('sheet').open && $('lang')) settings(); },
   /* skener */
-  scan() { S.result = null; closeSheet(); Scan.open(hooks); drawResult(); if (!S.looks) initLooks(); if (!S.index) initData(); if (!Products.list.length) initProducts(); if (!S.index || !S.looks) toast('Databáza kariet sa ešte sťahuje'); },
+  scan() { S.result = null; B.list = []; beep(); closeSheet(); Scan.open(hooks); drawResult(); if (!S.looks) initLooks(); if (!S.index) initData(); if (!Products.list.length) initProducts(); if (!S.index || !S.looks) toast('Databáza kariet sa ešte sťahuje'); },
   'close-scan'() { Scan.close(); F.map.clear(); render(); },
   mode(b) {
-    Scan.setMode(b.dataset.m, hooks); S.result = null; S.code = null; F.map.clear();
+    Scan.setMode(b.dataset.m, hooks); beep(); S.result = null; B.list = []; S.code = null; F.map.clear();
     $('scanner').dataset.mode = Scan.mode;
     document.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    hint({ page: 'Namier na stranu albumu alebo karty na stole', product: 'Namier na čiarový kód alebo odfoť prednú stranu', one: 'Zarovnaj kartu do rámčeka' }[Scan.mode]); drawResult();
+    hint({ page: 'Namier na stranu albumu alebo karty na stole', box: 'Púšťaj karty do krabice', product: 'Namier na čiarový kód alebo odfoť prednú stranu', one: 'Zarovnaj kartu do rámčeka' }[Scan.mode]); drawResult();
   },
   torch: async b => { const on = b.getAttribute('aria-pressed') !== 'true'; if (await Scan.torch(on)) b.setAttribute('aria-pressed', on); else toast('Svetlo sa nepodarilo zapnúť'); },
   zoom: async b => { b.textContent = `${await Scan.zoom()}×`; },
@@ -391,28 +446,45 @@ const acts = {
   shoot: () => Scan.shoot(hooks), lens: () => Scan.nextLens(hooks),
   async pick(b) { const r = S.result, c = r?.pick?.find(x => x.id === b.dataset.id); if (c) await choose(c, r.shot); },
   async found(b) { const c = anyById(b.dataset.id), shot = S.result?.shot; $('finder').close(); if (c) await choose(c, shot); },
+  'box-open'(b) { const r = B.list[+b.dataset.i]; if (!r) return; const same = S.result === r && r.open; for (const x of B.list) x.open = false; r.open = !same; S.result = r; drawResult(); },
+  'box-card'() { const r = B.list[0]; if (r) acts['box-open']({ dataset: { i: 0 } }); },
+  'box-back'() { S.result.open = false; drawResult(); },
+  'box-drop'() { B.list = B.list.filter(x => x !== S.result); S.result = B.list[0] ?? null; drawResult(); },
+  theme(b) { setTheme(b.dataset.v); settings(); },
   rescan() { S.result = null; S.code = null; drawResult(); hint(Scan.mode === 'product' ? 'Namier na čiarový kód alebo odfoť prednú stranu' : 'Zarovnaj kartu do rámčeka'); Scan.forget(); Scan.resume(); },
   manual() { Scan.pause(); openFinder(); },
   'finder-close': () => $('finder').close(),
   async variant(b) { const r = S.result, v = b.dataset.v; if (!r?.added || v === r.variant) return; await packChange(r, -1); await packChange(r, 1, v); r.variant = v; drawResult(); },
   async again() { const r = S.result; if (r?.added) { await packChange(r, 1); drawResult(); } },
-  async wrong() { const r = S.result; if (!r?.added) return; S.result = { pick: [], shot: r.shot }; Scan.pause(); await packChange(r, -1); drawResult(); openFinder(); },
-  async undo() { const r = S.result; if (!r?.added) return; S.result = null; await packChange(r, -1); hint('Odobrané zo zbierky'); drawResult(); },
+  // Pôvodná karta zostane v zbierke, kým nie je vybraná náhrada.
+  wrong() { const r = S.result; if (!r?.added) return; S.result = { pick: [], shot: r.shot, replaces: r }; Scan.pause(); openFinder(); },
+  async undo() {
+    const r = S.result; if (!r?.added) return;
+    const was = Scan.isPaused(); Scan.pause();
+    const yes = await askRemove(r.card.name, r.variant, P.items.get(`${r.card.id}|${r.variant}`)?.qty ?? 1);
+    if (!was) Scan.resume();
+    if (!yes) return drawResult();
+    B.list = B.list.filter(x => x !== r); if (S.result === r) S.result = null; await packChange(r, -1); hint('Odobrané zo zbierky'); drawResult();
+  },
   ...Social.acts,
 };
+// Každé odobratie zo zbierky treba potvrdiť.
+const askRemove = (name, variant, qty) => ask({ title: `Odobrať ${name}?`, text: qty > 1 ? `Z ${kusy(qty).replace(/kusy$/, 'kusov')} (${label(variant).toLowerCase()}) zostane ${kusy(qty - 1)}.` : 'Je to tvoj posledný kus. Zo zbierky zmizne.', yes: 'Odobrať', no: 'Nechať' });
 async function choose(c, shot) {
+  const from = S.result, old = from?.replaces;
+  if (old) { S.result = null; await packChange(old, -1); }
   if (isProduct(c.id)) { await addProduct(c, shot?.card ?? shot); Scan.resume(); return; }
-  await add(c, shot); await learnFrom(c, shot).catch(console.warn); Scan.accept(c.id);
+  await add(c, shot, boxOn() ? old ?? (from?.pick ? from : {}) : {}); await learnFrom(c, shot).catch(console.warn); Scan.accept(c.id);
 }
 document.addEventListener('click', e => {
-  if (e.target === $('sheet') || e.target === $('finder')) return e.target.close();
+  if (e.target === $('sheet') || e.target === $('finder') || e.target === $('ask')) return e.target.close();
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.tagName === 'A') e.preventDefault();
   Promise.resolve(acts[b.dataset.act]?.(b)).catch(err => { console.error(err); toast(err.userText ?? 'Niečo sa nepodarilo. Skús to znova.'); });
 });
 $('sheet').addEventListener('close', () => { S.sheet = null; });
-$('finder').addEventListener('close', () => { $('fq').blur(); if (S.result?.pick && !S.result.pick.length) Scan.pause(); else if (!S.result?.pick) Scan.resume(); });
+$('finder').addEventListener('close', () => { $('fq').blur(); if (S.result?.replaces) { S.result = S.result.replaces; drawResult(); Scan.resume(); return; } if (S.result?.pick && !S.result.pick.length) Scan.pause(); else if (!S.result?.pick) Scan.resume(); });
 let qT, fT;
 document.addEventListener('input', e => {
   const t = e.target;

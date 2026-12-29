@@ -139,11 +139,15 @@ export function findQuads(src) {
     while (top) { const i = st[--top], x = i % w; if (x) push(i - 1); if (x < w - 1) push(i + 1); if (i >= w) push(i - w); if (i < n - w) push(i + w); }
     components(mask, w, h, raw);
   }
-  const k = src.width / w, out = [];
+  return cardShapes(raw, w, src.width / w);
+}
+// Z obrysov nechá tie, ktoré majú pomer strán karty; zhluk rozdelí najviac na max × max kariet.
+function cardShapes(raw, w, k, max = 4) {
+  const out = [];
   for (const { q, fill } of raw) {
     const a = (dist(q[0], q[1]) + dist(q[2], q[3])) / 2, b = (dist(q[1], q[2]) + dist(q[3], q[0])) / 2, H = homography(q);
     // zhluk dotýkajúcich sa kariet rozdelí na mriežku
-    for (const turned of [false, true]) for (let c = 1; c <= 4; c++) for (let r = 1; r <= 4; r++) {
+    for (const turned of [false, true]) for (let c = 1; c <= max; c++) for (let r = 1; r <= max; r++) {
       const r0 = turned ? (b / r) / (a / c) : (a / c) / (b / r);
       if (r0 < RATIO * .84 || r0 > RATIO * 1.17 || Math.min(a / c, b / r) < w * .055) continue;
       for (let i = 0; i < c; i++) for (let j = 0; j < r; j++) {
@@ -209,6 +213,7 @@ const M = .1; // okraj okolo výrezu, aby sa dal posúvať aj smerom von
 function look(src, quad, db, step, coarse) {
   const H = homography(quad), k = 120, big = [H(-M, -M), H(1 + M, -M), H(1 + M, 1 + M), H(-M, 1 + M)];
   const looks = photoLooks(warp(src, big, k * (1 + 2 * M), k / RATIO * (1 + 2 * M)), { x: k * M, y: k / RATIO * M, w: k, h: k / RATIO }, step);
+  if (!db) return { looks };
   const seen = db.looks.search(looks, id => db.byId.has(id), 12, coarse, 120);
   const [s, dx, dy] = shifts(step)[seen[0]?.at ?? 0], P = (u, v) => H(.5 + dx + (u - .5) * s, .5 + dy + (v - .5) * s);
   return { quad: [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], looks, seen, visual: seen[0]?.visual ?? -1 };
@@ -216,6 +221,11 @@ function look(src, quad, db, step, coarse) {
 const stranger = r => r.seen.find(s => s.card.name !== r.seen[0].card.name)?.visual ?? -1;
 // { quad, looks, seen: [{ card, visual }], visual, clear } alebo null, ak to nie je známa karta
 export function identify(src, quad, db, step = .025, turn = true) {
+  const best = guess(src, quad, db, step, turn);
+  if (!best || best.visual < .5 || best.gap < (best.visual > .7 ? .08 : .12)) return null;
+  return { ...best, clear: best.visual - (best.seen[1]?.visual ?? -1) >= .07 };
+}
+export function guess(src, quad, db, step = .025, turn = true) {
   let best = null;
   for (const q of turn ? [quad, flip(quad)] : [quad]) {
     let r = look(src, q, db, step, step > .03 ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 1, 2, 3, 6]);
@@ -227,8 +237,12 @@ export function identify(src, quad, db, step = .025, turn = true) {
   if (!best.seen.length) return null;
   // Rovnaká ilustrácia v inej edícii má rovnaký názov; cudzia karta sa takto podobať nesmie.
   best.gap = best.visual - stranger(best);
-  if (best.visual < .5 || best.gap < (best.visual > .7 ? .08 : .12)) return null;
-  return { ...best, clear: best.visual - (best.seen[1]?.visual ?? -1) >= .07 };
+  return best;
+}
+// Vyrovnaný výrez karty s odtlačkami, ako ho čaká čítanie čísla a názvu.
+export function cut(src, quad) {
+  const w = Math.max(700, Math.min(1100, side(quad)));
+  return { card: warp(src, quad, w, w / RATIO), looks: look(src, quad, null, .02).looks };
 }
 const side = q => Math.min(dist(q[0], q[1]), dist(q[3], q[2]));
 export const overlap = (a, b) => dist(centre(a), centre(b)) < Math.min(side(a), side(b)) * .55;
@@ -268,3 +282,50 @@ export function* scanSteps(src, db, known = []) {
   return hits;
 }
 export function scanStill(src, db) { const it = scanSteps(src, db); let r; do r = it.next(); while (!r.done); return r.value; }
+
+/* ---------- krabica: čo v zábere pribudlo ---------- */
+const BW = 270;
+// Zmenšený záber na porovnávanie: { w, h, d, k }
+export function glance(src) {
+  const w = BW, h = Math.round(w * src.height / src.width);
+  let half = src; while (half.width > w * 2) { const c = canvas(half.width / 2, half.height / 2); ctx(c).drawImage(half, 0, 0, c.width, c.height); half = c; }
+  const c = canvas(w, h); ctx(c).drawImage(half, 0, 0, w, h);
+  return { w, h, k: src.width / w, d: ctx(c).getImageData(0, 0, w, h).data };
+}
+// Rozdiel dvoch záberov v každom bode. Fotoaparát si pri svetlej karte upraví jas, preto sa najprv vyrovná podľa okraja.
+export function change(a, b) {
+  const { w, h } = b, n = w * h, out = new Uint16Array(n), gain = [1, 1, 1], m = Math.round(w * .06);
+  for (let k = 0; k < 3; k++) {
+    const r = [];
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (x < m || y < m || x >= w - m || y >= h - m) { const i = (y * w + x) * 4 + k; r.push((b.d[i] + 8) / (a.d[i] + 8)); }
+    gain[k] = Math.max(.6, Math.min(1.6, r.sort((p, q) => p - q)[r.length >> 1]));
+  }
+  for (let i = 0, j = 0; i < n; i++, j += 4) out[i] = Math.abs(b.d[j] - a.d[j] * gain[0]) + Math.abs(b.d[j + 1] - a.d[j + 1] * gain[1]) + Math.abs(b.d[j + 2] - a.d[j + 2] * gain[2]);
+  return out;
+}
+export const share = (diff, t = 60) => { let s = 0; for (const v of diff) if (v > t) s++; return s / diff.length; };
+// Podiel zmenených bodov vo štvoruholníku (v súradniciach záberu), voliteľne mimo iného.
+export function changedIn(diff, g, quad, but = null, t = 60) {
+  const q = quad.map(p => [p[0] / g.k, p[1] / g.k]), o = but?.map(p => [p[0] / g.k, p[1] / g.k]), xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+  let n = 0, s = 0, all = 0;
+  for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < Math.min(g.h, Math.max(...ys)); y++) for (let x = Math.max(0, Math.floor(Math.min(...xs))); x < Math.min(g.w, Math.max(...xs)); x++) {
+    if (!inside(q, [x + .5, y + .5])) continue;
+    all++; if (o && inside(o, [x + .5, y + .5])) continue;
+    n++; if (diff[y * g.w + x] > t) s++;
+  }
+  return { part: all ? n / all : 0, changed: n ? s / n : 0 };
+}
+// Obrysy novej karty: tvar zmenenej plochy, prípadne karta v zábere, ktorá na nej leží.
+export function newShapes(src, g, diff) {
+  const { w, h } = g, n = w * h, raw = [], mask = new Uint8Array(n), wide = new Uint8Array(n);
+  for (const t of [36, 60, 95]) {
+    for (let i = 0; i < n; i++) wide[i] = diff[i] > t ? 1 : 0;
+    // zacelí miesta, kde má karta náhodou rovnakú farbu ako to, čo je pod ňou
+    mask.fill(0);
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const i = y * w + x; let c = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) c += wide[i + v * w + u]; mask[i] = c >= 11 ? 1 : 0; }
+    components(mask, w, h, raw);
+  }
+  const own = cardShapes(raw, w, g.k, 2);
+  const seen = [...findQuads(src), ...findFrames(src, 40)].filter(q => { const c = changedIn(diff, g, q.quad, null, 36); return c.changed > .55; });
+  return { own, seen };
+}

@@ -2,12 +2,23 @@
 // Hľadanie kariet na celej strane beží tu, mimo hlavného vlákna, aby obraz kamery nesekal.
 import { scanSteps } from './multi.js';
 import { loadLooks } from './api.js';
+import { Eye } from './eye.js';
 
 let byId = null, looks = null, job = 0;
+const eye = new Eye();
+async function box({ box: n, frame, last }) {
+  try {
+    const ix = await (looks ??= loadLooks()), src = new OffscreenCanvas(frame.width, frame.height);
+    src.getContext('2d', { willReadFrequently: true }).drawImage(frame, 0, 0); frame.close();
+    self.postMessage({ box: n, result: eye.inspect(src, { byId, looks: ix }, last) });
+  } catch (e) { self.postMessage({ box: n, error: String(e) }); }
+}
 const pause = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 self.onmessage = async ({ data }) => {
   if (data.cards) { byId = new Map(data.cards); looks ??= loadLooks(); looks.catch(() => { looks = null; }); return; }
   if (data.learned) { looks = loadLooks(); return; }
+  if (data.boxReset) return eye.reset();
+  if (data.box) return box(data);
   const my = ++job;   // novší záber zruší rozpracovaný
   try {
     const ix = await (looks ??= loadLooks());

@@ -15,8 +15,15 @@
 <meta name="apple-mobile-web-app-title" content="Cardarian">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
+<script>
+/* pred prvým vykreslením, aby obrazovka neblikla v nesprávnych farbách */
+window.applyTheme=function(t){var r=document.documentElement;if(t)r.dataset.theme=t;else delete r.dataset.theme;
+document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=(t||(/dark/.test(m.media)?'dark':'light'))==='dark'?'#0b0d13':'#f3f4f7'})};
+try{applyTheme(localStorage.getItem('theme')||'')}catch(e){}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="alternate icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://assets.tcgdex.net" crossorigin>
 <link rel="stylesheet" href="css/app.css">
@@ -50,10 +57,10 @@
   <p id="hint" role="status"></p>
   </div>
   <div class="s-bottom">
-    <div class="modes seg" role="group" aria-label="Čo skenujem"><button data-act="mode" data-m="one" aria-pressed="true">Karta</button><button data-act="mode" data-m="page" aria-pressed="false">Celá strana</button><button data-act="mode" data-m="product" aria-pressed="false">Produkt</button></div>
+    <div class="modes seg" role="group" aria-label="Čo skenujem"><button data-act="mode" data-m="one" aria-pressed="true">Karta</button><button data-act="mode" data-m="page" aria-pressed="false">Strana</button><button data-act="mode" data-m="box" aria-pressed="false">Krabica</button><button data-act="mode" data-m="product" aria-pressed="false">Produkt</button></div>
     <div id="result" aria-live="polite"></div>
     <div class="s-tools">
-      <label class="tool"><input type="file" id="photo" accept="image/*" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/></svg>Fotka</label>
+      <label class="tool" id="photo-tool"><input type="file" id="photo" accept="image/*" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"/></svg>Fotka</label>
       <button data-act="shoot" id="shoot" aria-label="Odfotiť"></button>
       <button data-act="lens" class="tool"><svg viewBox="0 0 24 24"><path d="M5 9a8 8 0 0 1 14 0M19 4v5h-5M19 15a8 8 0 0 1-14 0M5 20v-5h5"/></svg>Objektív</button>
     </div>
@@ -63,6 +70,7 @@
 <dialog id="sheet"><div id="sheet-body"></div></dialog>
 <dialog id="finder"><form id="finder-form" method="dialog"><div class="head"><h2 id="finder-title"></h2><button type="button" class="close" data-act="finder-close" aria-label="Zavrieť"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="fq" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Hľadať v databáze"></div></form><div id="finder-list"></div></dialog>
+<dialog id="ask" aria-labelledby="ask-title"><form method="dialog"></form></dialog>
 <div id="toast" role="status" popover="manual"></div>
 <noscript>Aplikácia potrebuje zapnutý JavaScript.</noscript>
 <script type="module" src="js/app.js"></script>

@@ -2,13 +2,14 @@
 // Skenovanie: priebežne číta kartu v rámčeku, nájde ju v databáze a pridá do portfólia.
 import * as V from './vision.js';
 import * as Page from './page.js';
+import * as Box from './box.js';
 import { findCandidates, decide } from './match.js';
 import { getKV, setKV } from './store.js';
 import { readCode } from './barcode.js';
 
 const $ = id => document.getElementById(id);
 let stream = null, running = false, busy = false, cams = [], camId = null, wake = null, run = 0;
-export let mode = 'one';   // 'one' = jedna karta, 'page' = celá strana, 'product' = zapečatený produkt
+export let mode = 'one';   // 'one' = jedna karta, 'page' = celá strana, 'box' = karty padajú do krabice, 'product' = zapečatený produkt
 let last = null, gone = 0, paused = false;
 
 // db: { index, looks, byId }. Najprv obrázok; text sa číta, iba ak je kariet s podobným obrázkom viac.
@@ -28,7 +29,7 @@ export async function recognise({ card, looks }, db, modes, prev = { numberText:
   return { ...out, numberText, nameText };
 }
 
-export function setMode(m, hooks) { mode = m; lastCode = null; Page.reset(); forget(); paused = false; if (m === 'product' && running) productLoop(hooks, run); }
+export function setMode(m, hooks) { mode = m; lastCode = null; Page.reset(); Box.reset(); forget(); paused = false; if (m === 'product' && running) productLoop(hooks, run); }
 export function isOpen() { return !$('scanner').hidden; }
 export function resume() { paused = false; }
 export function pause() { paused = true; }
@@ -64,6 +65,7 @@ export async function open(hooks) {
     return;
   }
   navigator.wakeLock?.request('screen').then(w => { if (my === run) wake = w; else w.release(); }).catch(() => {});
+  Box.reset();
   if (my === run) { pageLoop(hooks, my); if (mode === 'product') productLoop(hooks, my); }
   try { await ocr; } catch { if (my === run) hooks.hint('Čítanie textu sa nenačítalo. Skontroluj internet a otvor skener znova.'); return; }
   if (my === run) loop(hooks, my);
@@ -118,6 +120,7 @@ async function pageLoop(hooks, my) {
     await new Promise(r => requestAnimationFrame(r));
     const db = hooks.db();
     if (my !== run) return;
+    if (mode === 'box' && db && !paused && !document.hidden) { try { Box.step($('video'), db, hooks.box); } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 500)); } continue; }
     if (mode !== 'page' || !db || document.hidden) continue;
     try { Page.step($('video'), db, hooks.page); } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 500)); }
   }
@@ -179,7 +182,8 @@ async function still(shot, hooks) {
   } catch { hooks.hint('Kartu sa nepodarilo prečítať. Skús to znova.'); paused = false; }
   finally { busy = false; $('shoot').disabled = false; }
 }
-export const shoot = hooks => { if (mode === 'page') return Page.isFrozen() ? Page.reset() : Page.freezeLive(); if (mode === 'product') { const v = V.grabRegion($('video'), $('frame')); return v ? stillProduct(v, hooks) : hooks.hint('Fotoaparát ešte nebeží. Použi tlačidlo Fotka.'); } const c = V.grabFrame($('video'), $('frame')); return c ? still(c, hooks) : hooks.hint('Fotoaparát ešte nebeží. Použi tlačidlo Fotka.'); };
+export const isPaused = () => paused;
+export const shoot = hooks => { if (mode === 'box') return hooks.box.toggle(); if (mode === 'page') return Page.isFrozen() ? Page.reset() : Page.freezeLive(); if (mode === 'product') { const v = V.grabRegion($('video'), $('frame')); return v ? stillProduct(v, hooks) : hooks.hint('Fotoaparát ešte nebeží. Použi tlačidlo Fotka.'); } const c = V.grabFrame($('video'), $('frame')); return c ? still(c, hooks) : hooks.hint('Fotoaparát ešte nebeží. Použi tlačidlo Fotka.'); };
 export const photo = async (file, hooks) => {
   if (mode === 'page') { try { Page.freeze(await V.openPhoto(file, 1900)); } catch { hooks.hint('Túto fotku sa nepodarilo otvoriť.'); } pageLoop(hooks, run); return; }
   if (mode === 'product') { let c; try { c = await V.openPhoto(file, 1800); } catch { return hooks.hint('Túto fotku sa nepodarilo otvoriť.'); } return stillProduct(c, hooks); }
@@ -203,5 +207,5 @@ export function close() {
   run++; running = false; busy = false;
   stream?.getTracks().forEach(t => t.stop()); stream = null;
   wake?.release().catch(() => {}); wake = null;
-  Page.reset(); $('video').srcObject = null; $('scanner').hidden = true;
+  Page.reset(); Box.reset(); $('video').srcObject = null; $('scanner').hidden = true;
 }

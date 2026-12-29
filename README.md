@@ -11,6 +11,7 @@ Skener a portfólio Pokémon kariet a zapečatených produktov s cenami v eurác
 ## Ako to funguje
 - **Karty** (`js/looks.js`, `js/match.js`, `js/scan.js`): fotka sa porovná s vizuálnym indexom (`data/looks.*`). Ak má podobný obrázok viac kariet, prečíta sa číslo a názov (Tesseract). Výročné reprinty s pôvodným číslom vždy potvrdí používateľ.
 - **Celá strana** (`js/multi.js`, `js/page.js`, `js/page-worker.js`): nájde obrysy kariet a ku každej ukáže cenu.
+- **Krabica** (`js/box.js`, `js/eye.js`): telefón leží na podstavci nad krabicou. Porovná záber pred dopadom karty a po ňom, zmenená plocha je nová karta. Pozná posunutú, vybratú aj druhú rovnakú kartu, neisté odloží na výber.
 - **Produkty** (`js/products.js`, `js/barcode.js`): čiarový kód, nápisy na obale alebo názov. Kód, ktorý v databáze chýba, sa priradí pri prvom potvrdení a zapamätá v telefóne.
 - **Databáza kariet**: TCGdex API, obnovuje sa raz denne. Odtlačky nových kariet si telefón dopočíta sám. Chýbajúce obrázky dopĺňa `feed/images.json`.
 - **Ceny**: Cardmarket trend v EUR. Pri kartách bez ceny TCGplayer prepočítaný kurzom z frankfurter.dev.
@@ -21,6 +22,6 @@ Skener a portfólio Pokémon kariet a zapečatených produktov s cenami v eurác
 `.github/workflows/products.yml` každý deň spustí `tools/products.mjs` (katalóg a ceny produktov z Cardmarketu) a `tools/images.mjs` (chýbajúce obrázky a čiarové kódy) a uloží ich do `feed/`. Ručne: Actions → Ceny a nové produkty → Run workflow.
 
 ## Vývoj
-`npm start` (http://localhost:8080), `npm test`. Po zmene súborov vo `vendor/`, `data/` alebo `fonts/` zvýš `shell-4` v `sw.js`. Názov a autor sú v `js/config.js`, `index.html` a `manifest.webmanifest`.
+`npm start` (http://localhost:8080), `npm test`. Po zmene súborov vo `vendor/`, `data/` alebo `fonts/` zvýš `shell-5` v `sw.js`. Názov a autor sú v `js/config.js`, `index.html` a `manifest.webmanifest`.
 
 Neoficiálny projekt, nespojený s The Pokémon Company, Nintendo, Cardmarketom ani TCGplayerom.
