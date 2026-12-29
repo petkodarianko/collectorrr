@@ -67,9 +67,10 @@ try{applyTheme(localStorage.getItem('theme')||'')}catch(e){}
   </div>
 </section>
 
-<dialog id="sheet"><div id="sheet-body"></div></dialog>
+<dialog id="sheet"><div id="sheet-body" tabindex="-1" autofocus></div></dialog>
 <dialog id="finder"><form id="finder-form" method="dialog"><div class="head"><h2 id="finder-title"></h2><button type="button" class="close" data-act="finder-close" aria-label="Zavrieť"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="fq" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Hľadať v databáze"></div></form><div id="finder-list"></div></dialog>
+<dialog id="chat" aria-label="Chat"><div id="c-head"></div><div id="c-list" role="log" aria-live="polite"></div><form id="c-form"><button type="button" class="close" data-act="chat-plus" aria-label="Poslať zbierku"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="c-text" class="field" rows="1" maxlength="4000" placeholder="Správa" aria-label="Správa"></textarea><button id="c-send" class="close" aria-label="Odoslať" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg></button></form></dialog>
 <dialog id="ask" aria-labelledby="ask-title"><form method="dialog"></form></dialog>
 <div id="toast" role="status" popover="manual"></div>
 <noscript>Aplikácia potrebuje zapnutý JavaScript.</noscript>

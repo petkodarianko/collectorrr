@@ -1,7 +1,8 @@
 // © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Verzie karty a ich ceny v eurách. Zdroj: Cardmarket (cez TCGdex); náhradou je TCGplayer prepočítaný z USD.
-const TYPE = { normal: 'Normálna', holo: 'Holo', reverse: 'Reverse holo' };
-const EXTRA = { '1st-edition': '1. edícia', firstEdition: '1. edícia', shadowless: 'Shadowless', unlimited: 'Unlimited', pokeball: 'Poké Ball vzor', masterball: 'Master Ball vzor', loveball: 'Love Ball vzor', friendball: 'Friend Ball vzor', quickball: 'Quick Ball vzor', energy: 'Energy vzor', cosmos: 'Cosmos', galaxy: 'Galaxy', rainbow: 'Rainbow', gold: 'Zlatá', 'set-logo': 'pečiatka edície', staff: 'pečiatka Staff', snowflake: 'pečiatka vločky' };
+import { T } from './i18n.js';
+const TYPE = { normal: T('Normálna'), holo: T('Holo'), reverse: 'Reverse holo' };
+const EXTRA = { '1st-edition': T('1. edícia'), firstEdition: T('1. edícia'), shadowless: 'Shadowless', unlimited: 'Unlimited', pokeball: T('Poké Ball vzor'), masterball: T('Master Ball vzor'), loveball: T('Love Ball vzor'), friendball: T('Friend Ball vzor'), quickball: T('Quick Ball vzor'), energy: T('Energy vzor'), cosmos: 'Cosmos', galaxy: 'Galaxy', rainbow: 'Rainbow', gold: T('Zlatá'), 'set-logo': T('pečiatka edície'), staff: T('pečiatka Staff'), snowflake: T('pečiatka vločky') };
 const pretty = s => EXTRA[s] ?? s.split('-').map(w => w[0]?.toUpperCase() + w.slice(1)).join(' ');
 const ORDER = ['normal', 'holo', 'reverse'];
 
@@ -54,7 +55,7 @@ export function priceOf(detail, key, usdEur = null) {
   }
   if (v.tp && usdEur) for (const k of TP[v.type] ?? []) {
     const usd = first(v.tp[k]?.marketPrice, v.tp[k]?.midPrice, v.tp[k]?.lowPrice);
-    if (usd !== null) return { eur: Math.round(usd * usdEur * 100) / 100, source: 'TCGplayer, prepočet z USD', low: null, avg1: null, avg7: null, avg30: null, updated: v.tp.updated ?? null };
+    if (usd !== null) return { eur: Math.round(usd * usdEur * 100) / 100, source: T('TCGplayer, prepočet z USD'), low: null, avg1: null, avg7: null, avg30: null, updated: v.tp.updated ?? null };
   }
   return null;
 }

@@ -6,6 +6,7 @@ import * as Box from './box.js';
 import { findCandidates, decide } from './match.js';
 import { getKV, setKV } from './store.js';
 import { readCode } from './barcode.js';
+import { T } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 let stream = null, running = false, busy = false, cams = [], camId = null, wake = null, run = 0;
@@ -40,7 +41,7 @@ export function forget() { last = null; gone = 0; }
 export async function open(hooks) {
   const my = ++run;
   $('scanner').hidden = false; running = true; paused = false; lastCode = null; forget();
-  hooks.hint('Pripravujem skener…');
+  hooks.hint(T('Pripravujem skener…'));
   const ocr = V.loadOCR();
   ocr.catch(() => {});
   try {
@@ -60,20 +61,20 @@ export async function open(hooks) {
     stream.getVideoTracks()[0].addEventListener('ended', () => { if (my === run && !document.hidden) { close(); open(hooks); } });
   } catch (e) {
     if (my !== run) return;
-    hooks.hint(e.name === 'NotAllowedError' ? 'Fotoaparát je zakázaný. Povoľ ho v Nastaveniach, alebo použi tlačidlo Fotka.'
-      : 'Fotoaparát sa nepodarilo spustiť. Použi tlačidlo Fotka.');
+    hooks.hint(e.name === 'NotAllowedError' ? T('Fotoaparát je zakázaný. Povoľ ho v Nastaveniach, alebo použi tlačidlo Fotka.')
+      : T('Fotoaparát sa nepodarilo spustiť. Použi tlačidlo Fotka.'));
     return;
   }
   navigator.wakeLock?.request('screen').then(w => { if (my === run) wake = w; else w.release(); }).catch(() => {});
   Box.reset();
   if (my === run) { pageLoop(hooks, my); if (mode === 'product') productLoop(hooks, my); }
-  try { await ocr; } catch { if (my === run) hooks.hint('Čítanie textu sa nenačítalo. Skontroluj internet a otvor skener znova.'); return; }
+  try { await ocr; } catch { if (my === run) hooks.hint(T('Čítanie textu sa nenačítalo. Skontroluj internet a otvor skener znova.')); return; }
   if (my === run) loop(hooks, my);
 }
 
 async function loop(hooks, my) {
   let tone = 0, prev, misses = 0, unsure = 0, glimpse = null;
-  if (mode === 'one') hooks.hint('Zarovnaj kartu do rámčeka');
+  if (mode === 'one') hooks.hint(T('Zarovnaj kartu do rámčeka'));
   while (running && my === run) {
     await new Promise(r => setTimeout(r, 120));
     const db = hooks.db();
@@ -99,12 +100,12 @@ async function loop(hooks, my) {
       if (last && !stillThere && ++gone >= 3) forget();
       if (stillThere) { gone = 0; prev = undefined; tone = (tone + 1) % 3; continue; }
       if (top && (top.visual >= .55 || top.totalHit)) {
-        hooks.hint('Čítam kartu, drž ju pokojne…');
+        hooks.hint(T('Čítam kartu, drž ju pokojne…'));
         if (++unsure >= 4) { paused = true; unsure = 0; prev = undefined; hooks.onUnsure(r.ranked.slice(0, 8).map(x => x.card), c); continue; }
         prev = { numberText: r.numberText.slice(-400), nameText: r.nameText.slice(-160) };
       } else if (++misses % 3 === 0) {
         prev = undefined; unsure = 0;
-        if (!last) hooks.hint(misses > 12 ? 'Pridaj svetlo, obmedz odlesky alebo klepni na spúšť' : 'Zarovnaj kartu do rámčeka');
+        if (!last) hooks.hint(misses > 12 ? T('Pridaj svetlo, obmedz odlesky alebo klepni na spúšť') : T('Zarovnaj kartu do rámčeka'));
       }
       tone = (tone + 1) % 3;
     } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 800)); }
@@ -144,12 +145,12 @@ async function productLoop(hooks, my) {
   }
 }
 async function stillProduct(c, hooks) {
-  paused = true; $('shoot').disabled = true; hooks.hint('Čítam obal…');
+  paused = true; $('shoot').disabled = true; hooks.hint(T('Čítam obal…'));
   try {
     const code = await readCode(c).catch(() => null);
     if (code && hooks.onProduct({ code })) return;
     hooks.onProduct({ text: await V.readBox(c), shot: { card: c } });
-  } catch { hooks.hint('Čítanie sa nepodarilo. Skontroluj internet a skús to znova.'); }
+  } catch { hooks.hint(T('Čítanie sa nepodarilo. Skontroluj internet a skús to znova.')); }
   finally { paused = false; $('shoot').disabled = false; }
 }
 export const shotFromFile = async (file, product) => product ? { card: await V.openPhoto(file, 1200) } : V.fromFile(file);
@@ -170,37 +171,37 @@ export async function zoom() { const next = zoomNow === 1 ? 2 : 1; try { await t
 
 async function still(shot, hooks) {
   const db = hooks.db();
-  if (!db) return hooks.hint('Databáza kariet sa ešte sťahuje…');
+  if (!db) return hooks.hint(T('Databáza kariet sa ešte sťahuje…'));
   paused = true; $('shoot').disabled = true;
-  hooks.hint('Hľadám kartu…');
+  hooks.hint(T('Hľadám kartu…'));
   try {
     while (busy) await new Promise(r => setTimeout(r, 50));
     busy = true;
     const r = await recognise(shot, db, [0, 1, 2]);
     if (r.sure) { last = r.ranked[0].card.id; gone = 0; paused = false; hooks.onSure(r.ranked[0].card, shot); }
     else hooks.onUnsure(r.ranked.slice(0, 8).filter(x => x.score > 20 || (x.visual ?? 0) > .3).map(x => x.card), shot);
-  } catch { hooks.hint('Kartu sa nepodarilo prečítať. Skús to znova.'); paused = false; }
+  } catch { hooks.hint(T('Kartu sa nepodarilo prečítať. Skús to znova.')); paused = false; }
   finally { busy = false; $('shoot').disabled = false; }
 }
 export const isPaused = () => paused;
-export const shoot = hooks => { if (mode === 'box') return hooks.box.toggle(); if (mode === 'page') return Page.isFrozen() ? Page.reset() : Page.freezeLive(); if (mode === 'product') { const v = V.grabRegion($('video'), $('frame')); return v ? stillProduct(v, hooks) : hooks.hint('Fotoaparát ešte nebeží. Použi tlačidlo Fotka.'); } const c = V.grabFrame($('video'), $('frame')); return c ? still(c, hooks) : hooks.hint('Fotoaparát ešte nebeží. Použi tlačidlo Fotka.'); };
+export const shoot = hooks => { if (mode === 'box') return hooks.box.toggle(); if (mode === 'page') return Page.isFrozen() ? Page.reset() : Page.freezeLive(); if (mode === 'product') { const v = V.grabRegion($('video'), $('frame')); return v ? stillProduct(v, hooks) : hooks.hint(T('Fotoaparát ešte nebeží. Použi tlačidlo Fotka.')); } const c = V.grabFrame($('video'), $('frame')); return c ? still(c, hooks) : hooks.hint(T('Fotoaparát ešte nebeží. Použi tlačidlo Fotka.')); };
 export const photo = async (file, hooks) => {
-  if (mode === 'page') { try { Page.freeze(await V.openPhoto(file, 1900)); } catch { hooks.hint('Túto fotku sa nepodarilo otvoriť.'); } pageLoop(hooks, run); return; }
-  if (mode === 'product') { let c; try { c = await V.openPhoto(file, 1800); } catch { return hooks.hint('Túto fotku sa nepodarilo otvoriť.'); } return stillProduct(c, hooks); }
-  let c; try { c = await V.fromFile(file); } catch { return hooks.hint('Túto fotku sa nepodarilo otvoriť.'); }
+  if (mode === 'page') { try { Page.freeze(await V.openPhoto(file, 1900)); } catch { hooks.hint(T('Túto fotku sa nepodarilo otvoriť.')); } pageLoop(hooks, run); return; }
+  if (mode === 'product') { let c; try { c = await V.openPhoto(file, 1800); } catch { return hooks.hint(T('Túto fotku sa nepodarilo otvoriť.')); } return stillProduct(c, hooks); }
+  let c; try { c = await V.fromFile(file); } catch { return hooks.hint(T('Túto fotku sa nepodarilo otvoriť.')); }
   return still(c, hooks);
 };
 
 export async function nextLens(hooks) {
-  if (cams.length < 2) return hooks.hint('Tento telefón ponúka len jeden objektív.');
+  if (cams.length < 2) return hooks.hint(T('Tento telefón ponúka len jeden objektív.'));
   const cur = stream?.getVideoTracks()[0]?.getSettings().deviceId, my = run;
   const next = cams[(cams.findIndex(c => c.deviceId === cur) + 1) % cams.length];
   stream?.getTracks().forEach(t => t.stop());
   try {
     const s = await V.openCamera($('video'), next.deviceId);
     if (my !== run) return s.getTracks().forEach(t => t.stop());
-    stream = s; await tune(hooks); await setKV('camera', next.deviceId); hooks.hint(next.label || 'Objektív prepnutý');
-  } catch { hooks.hint('Objektív sa nepodarilo prepnúť.'); }
+    stream = s; await tune(hooks); await setKV('camera', next.deviceId); hooks.hint(next.label || T('Objektív prepnutý'));
+  } catch { hooks.hint(T('Objektív sa nepodarilo prepnúť.')); }
 }
 
 export function close() {

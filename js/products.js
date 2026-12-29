@@ -1,9 +1,10 @@
 // © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Sealed produkty: katalóg a ceny Cardmarketu (feed/ dopĺňa každý deň GitHub Actions), hľadanie a čítanie obalu.
 import { getKV, setKV } from './store.js';
+import { T } from './i18n.js';
 
 export const isProduct = id => String(id).startsWith('p:');
-export const TYPES = { 'Elite Trainer Boxes': 'ETB', Booster: 'Booster', Display: 'Display a bundle', 'Box Set': 'Box a kolekcia', Tins: 'Tin', Blisters: 'Blister', 'Theme Decks': 'Balíček (deck)', 'Trainer Kits': 'Trainer Kit', 'PCG Set': 'Set', Coins: 'Minca', Lot: 'Lot' };
+export const TYPES = { 'Elite Trainer Boxes': 'ETB', Booster: 'Booster', Display: T('Display a bundle'), 'Box Set': T('Box a kolekcia'), Tins: T('Tin'), Blisters: 'Blister', 'Theme Decks': T('Balíček (deck)'), 'Trainer Kits': 'Trainer Kit', 'PCG Set': 'Set', Coins: T('Minca'), Lot: T('Lot') };
 export let list = [], byId = new Map(), at = null;
 let prices = {}, codes = {}, own = {}, freq = new Map(), loading = null;
 

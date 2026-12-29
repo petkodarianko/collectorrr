@@ -2,7 +2,7 @@
 
 © 2026 Darian. Všetky práva vyhradené, podrobnosti sú v súbore [LICENSE](LICENSE).
 
-Skener a portfólio Pokémon kariet a zapečatených produktov s cenami v eurách. Webová aplikácia (PWA) pre iPhone aj Android. Nemá server, účet ani zostavovanie (build).
+Skener a portfólio Pokémon kariet a zapečatených produktov s cenami v eurách. Webová aplikácia (PWA) pre iPhone aj Android. Hovorí po slovensky, česky a anglicky. Funguje bez účtu, server potrebuje iba chat.
 
 ## Inštalácia
 - **iPhone**: otvor adresu v Safari, Zdieľať → Pridať na plochu. Skenuj až z ikony na ploche, má vlastné úložisko.
@@ -16,12 +16,19 @@ Skener a portfólio Pokémon kariet a zapečatených produktov s cenami v eurác
 - **Databáza kariet**: TCGdex API, obnovuje sa raz denne. Odtlačky nových kariet si telefón dopočíta sám. Chýbajúce obrázky dopĺňa `feed/images.json`.
 - **Ceny**: Cardmarket trend v EUR. Pri kartách bez ceny TCGplayer prepočítaný kurzom z frankfurter.dev.
 - **Zdieľanie** (`js/share.js`, `js/social.js`): zbierka je zbalená priamo v odkaze za znakom `#`, na server sa neposiela. Odkaz je snímka v čase odoslania a nedá sa odvolať.
-- **Údaje**: IndexedDB v telefóne. Záloha je v Nastaveniach.
+- **Pullfolio**: karty a sealed produkty majú vlastnú hodnotu aj graf, spolu ich ukazuje Prehľad.
+- **Chat** (`js/chat.js`, `js/sealed.js`, `server/`): správy sú šifrované medzi telefónmi (ECDH P-256, AES-GCM), server v EÚ ich len prenáša a po 30 dňoch maže. Prihlásením je náhodné tajomstvo v telefóne, priateľa pridá pozvánka odkazom. Zobrazí sa len tam, kde server beží (`SERVER` v `js/config.js`).
+- **Jazyky** (`js/i18n.js`, `js/lang.js`): kľúčom je slovenský text, ``T`Máš ${a} z ${b}` `` má v slovníku kľúč `Máš {0} z {1}`. Chýbajúci preklad odhalí `npm test`.
+- **Údaje**: IndexedDB v telefóne. Záloha je v Nastaveniach a obsahuje aj kľúč k chatu.
+
+## Zverejnenie
+- **GitHub Pages**: priamo z vetvy `main`, bez chatu.
+- **Cloudflare Workers** (`wrangler.jsonc`): Workers & Pages → Create application → repozitár z GitHubu, názov projektu `cardarian`, Save and Deploy. `tools/build.mjs` pritom zostaví zmenšenú verziu do `dist/`. Po prvom nasadení doplň presnú adresu do `js/config.js`.
 
 ## Denné údaje
 `.github/workflows/products.yml` každý deň spustí `tools/products.mjs` (katalóg a ceny produktov z Cardmarketu) a `tools/images.mjs` (chýbajúce obrázky a čiarové kódy) a uloží ich do `feed/`. Ručne: Actions → Ceny a nové produkty → Run workflow.
 
 ## Vývoj
-`npm start` (http://localhost:8080), `npm test`. Po zmene súborov vo `vendor/`, `data/` alebo `fonts/` zvýš `shell-5` v `sw.js`. Názov a autor sú v `js/config.js`, `index.html` a `manifest.webmanifest`.
+`npm install`, `npm start` (http://localhost:8080, bez chatu), `npm run server` (http://localhost:8787, aj s chatom), `npm test`, `npm run test:server`. Po zmene súborov vo `vendor/`, `data/` alebo `fonts/` zvýš číslo `shell-` v `sw.js`. Názov a autor sú v `js/config.js`, `index.html` a `manifest.webmanifest`.
 
 Neoficiálny projekt, nespojený s The Pokémon Company, Nintendo, Cardmarketom ani TCGplayerom.

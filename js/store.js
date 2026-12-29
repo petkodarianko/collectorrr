@@ -1,9 +1,10 @@
 // © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Lokálna databáza v telefóne (IndexedDB).
-const STORES = { kv: 'key', items: 'key', cards: 'id', history: 'id', totals: 'date', photos: 'id', friends: 'id' };
+import { T } from './i18n.js';
+const STORES = { kv: 'key', items: 'key', cards: 'id', history: 'id', totals: 'date', photos: 'id', friends: 'id', msgs: 'id' };
 let opening;
 const open = () => opening ??= new Promise((ok, no) => {
-  const r = indexedDB.open('collector', 2);
+  const r = indexedDB.open('collector', 3);
   r.onupgradeneeded = () => { for (const [n, k] of Object.entries(STORES)) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: k }); };
   r.onsuccess = () => { const d = r.result; d.onclose = () => { opening = null; }; d.onversionchange = () => { d.close(); opening = null; }; ok(d); };
   r.onerror = () => { opening = null; no(r.error); };
@@ -22,20 +23,27 @@ export const clear = store => tx(store, 'readwrite', s => s.clear());
 export const getKV = async key => (await tx('kv', 'readonly', s => s.get(key)))?.value;
 export const setKV = (key, value) => put('kv', { key, value });
 
-const BACKUP = ['items', 'history', 'totals', 'photos', 'friends'];
+const BACKUP = ['items', 'history', 'totals', 'photos', 'friends', 'msgs'];
 export async function exportAll() {
   const out = { app: 'collector', version: 2, exportedAt: new Date().toISOString() };
   for (const s of BACKUP) out[s] = await all(s);
+  out.chat = await getKV('chat') ?? null;   // kľúč k správam, aby chat fungoval aj v novom telefóne
   return out;
 }
 export async function importAll(data) {
-  if (data?.app !== 'collector' || !Array.isArray(data.items)) throw new Error('Toto nie je záloha z tejto aplikácie.');
+  if (data?.app !== 'collector' || !Array.isArray(data.items)) throw new Error(T('Toto nie je záloha z tejto aplikácie.'));
   const good = data.items.every(i => typeof i.key === 'string' && typeof i.cardId === 'string' && typeof i.variant === 'string' && i.qty > 0);
-  if (!good) throw new Error('Záloha je poškodená.');
-  const db = await open(), stores = BACKUP.filter(s => Array.isArray(data[s]));   // staršia záloha nemá fotky ani priateľov
+  if (!good) throw new Error(T('Záloha je poškodená.'));
+  const hasChat = typeof data.chat?.secret === 'string' && data.chat.key, rows = { ...data };
+  if (!hasChat && await getKV('chat')) {   // záloha bez chatu: terajšie rozhovory a prepojenia zostanú
+    const mine = new Map((await all('friends')).filter(f => f.chat).map(f => [f.id, f])), old = data.friends ?? [];
+    rows.friends = [...old.map(f => mine.has(f.id) ? { ...f, chat: mine.get(f.id).chat, unread: mine.get(f.id).unread } : f), ...[...mine.values()].filter(f => !old.some(o => o.id === f.id))]; delete rows.msgs;
+  }
+  const db = await open(), stores = BACKUP.filter(s => Array.isArray(rows[s]));   // staršia záloha nemá fotky ani priateľov
   await new Promise((ok, no) => {   // všetko alebo nič
     const t = db.transaction(stores, 'readwrite');
-    for (const s of stores) { const st = t.objectStore(s); st.clear(); for (const row of data[s]) st.put(row); }
+    for (const s of stores) { const st = t.objectStore(s); st.clear(); for (const row of rows[s]) st.put(row); }
     t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error);
   });
+  if (hasChat) await setKV('chat', { ...data.chat, epoch: null });
 }
