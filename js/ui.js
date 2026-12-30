@@ -1,7 +1,7 @@
 // © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Spoločné drobnosti rozhrania.
 import { img } from './api.js';
-import { isProduct } from './products.js';
+import { isProduct, byId as products } from './products.js';
 import { T, LOCALE, plural } from './i18n.js';
 
 export const $ = id => document.getElementById(id);
@@ -23,7 +23,9 @@ const I = {
 export const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
 export const art = (c, q = 'low') => {
-  const u = img(c, q), box = isProduct(c.id ?? c.cardId);
+  const id = c.id ?? c.cardId, box = isProduct(id);
+  if (box && !c.pic) c = { ...c, pic: products.get(id)?.pic };   // uložený produkt obrázok nemá, je len v katalógu
+  const u = img(c, q);
   return `<span class="art${box ? ' box' : ''}"><span>${box && !u ? icon('box') : ''}${esc(c.name)}</span>${u ? `<img src="${esc(u)}"${u.startsWith('https:') ? ' crossorigin="anonymous"' : ''} loading="lazy" decoding="async" alt="">` : ''}</span>`;
 };
 // Kvalitný obrázok, ktorý chýba, nahradí malý. Ak ani ten nejde, skúsi sa ešte bez CORS.
