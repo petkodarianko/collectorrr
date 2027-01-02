@@ -28,6 +28,7 @@ export async function exportAll() {
   const out = { app: 'collector', version: 2, exportedAt: new Date().toISOString() };
   for (const s of BACKUP) out[s] = await all(s);
   out.chat = await getKV('chat') ?? null;   // kľúč k správam, aby chat fungoval aj v novom telefóne
+  out.me = await getKV('me') ?? null;
   return out;
 }
 export async function importAll(data) {
@@ -45,5 +46,7 @@ export async function importAll(data) {
     for (const s of stores) { const st = t.objectStore(s); st.clear(); for (const row of rows[s]) st.put(row); }
     t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error);
   });
+  const me = data.me, word = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+  if (me && typeof me === 'object') await setKV('me', { name: word(me.name, 40), email: word(me.email, 120), avatar: word(me.avatar, 12), photo: /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(me.photo ?? '') && me.photo.length < 4e5 ? me.photo : undefined });
   if (hasChat) await setKV('chat', { ...data.chat, epoch: null });
 }

@@ -45,7 +45,7 @@ export function gain(kind) {
   return { eur: now - then, pct: then ? (now / then - 1) * 100 : 0 };
 }
 
-const slim = c => ({ id: c.id, localId: c.localId, name: c.name, image: c.image, rarity: c.rarity, illustrator: c.illustrator, versions: versionsOf(c), set: { id: c.set?.id, name: c.set?.name, cardCount: c.set?.cardCount }, fetchedAt: Date.now() });
+const slim = c => ({ id: c.id, localId: c.localId, name: c.name, image: c.image, rarity: c.rarity, illustrator: c.illustrator, types: c.types, versions: versionsOf(c), set: { id: c.set?.id, name: c.set?.name, cardCount: c.set?.cardCount }, fetchedAt: Date.now() });
 
 export async function getDetail(cardId, lang, maxAge = 6 * 36e5) {
   const old = details.get(cardId);
@@ -87,7 +87,7 @@ export async function change(card, variant, delta, lang) {
     const p = price(card.id, variant)?.eur ?? null;
     // Priemerná cena pri pridaní, aby zmena hodnoty sedela aj pri viacerých kusoch.
     const addPrice = !old ? p : delta > 0 && p != null && old.addPrice != null ? (old.addPrice * old.qty + p * delta) / qty : old.addPrice ?? p;
-    const it = { key, cardId: card.id, variant, addedAt: old?.addedAt ?? Date.now(), lang: old?.lang ?? lang, name: card.name ?? old?.name ?? card.id, image: card.image ?? old?.image, setName: card.set?.name ?? old?.setName ?? '', localId: card.localId, qty, trade: Math.min(old?.trade ?? 0, qty), addPrice };
+    const it = { key, cardId: card.id, variant, addedAt: old?.addedAt ?? Date.now(), lang: old?.lang ?? lang, name: card.name ?? old?.name ?? card.id, image: card.image ?? old?.image, setName: card.set?.name ?? old?.setName ?? '', localId: card.localId, qty, trade: Math.min(old?.trade ?? 0, qty), addPrice, ...(old?.cost ? { cost: true } : {}) };
     items.set(key, it);
     await db.put('items', it);
     if (details.has(card.id) || Products.isProduct(card.id)) await record(card.id);
@@ -99,6 +99,12 @@ export async function change(card, variant, delta, lang) {
 export async function setTrade(key, n) {
   const i = items.get(key); if (!i) return;
   i.trade = Math.max(0, Math.min(i.qty, n)); await db.put('items', i);
+}
+
+// Skutočná nákupná cena za kus, ktorú zadá používateľ. Prázdne pole vráti dnešnú cenu.
+export async function setCost(key, eur) {
+  const i = items.get(key); if (!i) return;
+  i.addPrice = eur ?? price(i.cardId, i.variant)?.eur ?? null; i.cost = eur != null; await db.put('items', i);
 }
 
 // Karta pridaná bez internetu dostane nákupnú cenu, keď sa prvýkrát podarí zistiť.

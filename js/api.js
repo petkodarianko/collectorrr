@@ -31,10 +31,14 @@ export function img(card, q = 'low') {
 }
 export const ownPhoto = id => photos.has(id);
 export async function dropPhoto(id) { photos.delete(id); await del('photos', id); }
+// Čo k edíciám dopĺňa feed/sets.json: chýbajúce logo, číslo v archíve cien a deň vydania.
+let more = {};
+export const logoOf = s => more[s.id]?.l ?? (s.logo ? `${s.logo}.webp` : null), histSet = id => more[id]?.h ?? null, released = id => more[id]?.d ?? null;
 export async function loadPictures() {
   for (const p of await all('photos').catch(() => [])) photos.set(p.id, p);
-  const r = await fetch(new URL('../feed/images.json', import.meta.url)).catch(() => null);
-  if (r?.ok) for (const [id, x] of Object.entries(await r.json())) spare.set(id, x);
+  const get = f => fetch(new URL(`../feed/${f}`, import.meta.url)).then(r => r.ok ? r.json() : null).catch(() => null), [pics, sets] = await Promise.all([get('images.json'), get('sets.json')]);
+  for (const [id, x] of Object.entries(pics ?? {})) spare.set(id, x);
+  more = sets ?? more;
 }
 // Vlastná fotka: slúži ako obrázok a pri karte bez odtlačku aj na ďalšie rozpoznávanie.
 export async function savePhoto(id, shot, sig, ix) {

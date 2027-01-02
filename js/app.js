@@ -7,10 +7,14 @@ import * as Box from './box.js';
 import * as Products from './products.js';
 import * as Social from './social.js';
 import * as Chat from './chat.js';
-import { loadDatabase, loadLooks, learnNew, loadPictures, savePhoto, ownPhoto, dropPhoto, img } from './api.js';
+import * as Profile from './profile.js';
+import * as Studio from './studio.js';
+import { loadDatabase, loadLooks, learnNew, loadPictures, savePhoto, ownPhoto, dropPhoto, img, logoOf, released } from './api.js';
 import { buildIndex, normNumber, makeSearch } from './match.js';
 import { variantLabel, defaultVariant } from './prices.js';
-import { drawChart } from './chart.js';
+import { pick, noFilters, filtered } from './mine.js';
+import { drawChart, priceChart } from './chart.js';
+import { euPoints, usPoints } from './trend.js';
 import { APP } from './config.js';
 import { LEGAL } from './legal.js';
 import { $, esc, eur, pct, signed, karty, produkty, kusy, icon, art, toast, openSheet, closeSheet, ask, theme, setTheme, beep, head, put, isIOS, isAndroid, inApp, installed, copy } from './ui.js';
@@ -44,6 +48,8 @@ async function initProducts(force = false) {
   try { await Products.load(force); S.prodError = false; render(); return true; } catch (e) { console.warn(e); S.prodError = true; render(); return false; }
 }
 const cardById = id => S.byId.get(id);
+// Edícia bez loga dostane začiatočné písmená názvu.
+const short = n => { const w = n.split(/[\s:&-]+/).filter(x => /^[\p{L}\d]/u.test(x)); return w.length > 1 ? w.slice(0, 4).map(x => /^\d/.test(x) ? x : x[0].toUpperCase()).join('') : n.slice(0, 8); };
 const teach = () => { if (S.looks && S.data) learnNew(S.looks, S.data.cards).then(n => n && Page.learned()).catch(console.warn); };
 async function initLooks() { try { S.looks ??= await loadLooks(); teach(); } catch (e) { console.warn(e); } }
 
@@ -61,7 +67,7 @@ const VIEWS = {
     // Karty a sealed produkty majú vlastnú hodnotu, graf aj zoznam. Spolu sa ukážu len v Prehľade.
     const any = P.items.size, kind = S.kind, g = P.gain(kind), n = P.count(kind);
     const flat = Math.abs(g.eur) < .005, delta = !n ? T`Zatiaľ prázdne` : flat ? T`Ceny sa od pridania nezmenili` : T`${`<b class="${g.eur > 0 ? 'plus' : 'minus'}">${signed(g.eur)} (${pct(g.pct)})</b>`} od pridania`;
-    const top = `<div class="bar"><h1>${APP.portfolio}</h1>${any ? `<button class="icon" data-act="share-sheet">${icon('share')}${T`Zdieľať`}</button>` : ''}</div>
+    const top = `<div class="bar"><h1>${APP.portfolio}</h1>${any ? `<button class="icon" data-act="share-sheet" style="margin-left:auto">${icon('share')}${T`Zdieľať`}</button>` : ''}${Profile.faceButton()}</div>
       ${any ? seg('kind', [['card', T`Karty`, eur(P.value('card'))], ['product', T`Sealed`, eur(P.value('product'))], ['', T`Prehľad`, T`všetko spolu`]], kind) : ''}
       <div class="foil"><div><p class="lab">${{ '': T`Karty a sealed spolu`, card: T`Hodnota kariet`, product: T`Hodnota sealed produktov` }[kind]}</p><p class="total">${eur(P.value(kind))}</p><p class="delta">${n ? `${kind === 'card' ? karty(n) : kind ? produkty(n) : kusy(n)}, ` : ''}${n ? delta : esc(delta)}</p>
       ${chartPoints().length > 1 ? '<div class="chart" id="chart"></div>' : ''}${P.totals.length > 1 ? `<div class="ranges" role="group" aria-label="${T`Obdobie grafu`}">${[[7, T`7 dní`], [30, T`30 dní`], [365, T`1 rok`], [0, T`Všetko`]].map(([d, t]) => `<button data-act="range" data-d="${d}" aria-pressed="${S.range === d}">${t}</button>`).join('')}</div>` : any ? `<p class="note">${T`Graf sa začne kresliť zajtra.`}</p>` : ''}</div></div>
@@ -70,15 +76,13 @@ const VIEWS = {
     const val = i => P.price(i.cardId, i.variant)?.eur ?? -1;
     const tile = i => slot(i, { price: P.price(i.cardId, i.variant)?.eur ?? null, qty: i.qty, trade: i.trade, sub: i.variant === 'normal' || i.variant === 'sealed' ? i.name : `${i.name}, ${label(i.variant)}` });
     if (!kind) return { top, find: null, key: 'portfolio-all', filters: '', body: overview([...P.items.values()], val, tile) };
-    const find = makeSearch.words(S.q), prod = kind === 'product', own = [...P.items.values()].filter(i => prod === isProduct(i.cardId)), typeOf = i => Products.byId.get(i.cardId)?.type;
-    const sorts = { value: (a, b) => val(b) - val(a), newest: (a, b) => b.addedAt - a.addedAt, name: (a, b) => a.name.localeCompare(b.name) };
-    const list = own.filter(i => (!S.trade || i.trade) && (!S.type || !prod || typeOf(i) === S.type) && makeSearch.test(find, `${i.name} ${i.setName} ${i.localId ?? ''}`)).sort(sorts[S.sort]);
+    const prod = kind === 'product', typeOf = i => Products.byId.get(i.cardId)?.type, { own, list, trade } = pick(P.items.values(), kind, S, { isProduct, typeOf, val });
     const types = prod ? Object.entries(Products.TYPES).filter(([k]) => own.some(i => typeOf(i) === k)) : [];
     return {
       top, find: prod ? T`Hľadať v mojich produktoch` : T`Hľadať v mojich kartách`, key: 'portfolio-' + kind,
-      filters: `<select id="sort" class="chip" aria-label="${T`Zoradiť`}">${[['value', T`Od najdrahších`], ['newest', T`Najnovšie`], ['name', T`Podľa názvu`]].map(([v, t]) => `<option value="${v}" ${v === S.sort ? 'selected' : ''}>${t}</option>`).join('')}</select>${chip('trade-filter', '', `${icon('swap')}${T`Na výmenu`}`, S.trade)}${types.length > 1 ? types.map(([k, t]) => chip('type', S.type === k ? '' : k, t, S.type === k)).join('') : ''}`,
+      filters: `<select id="sort" class="chip" aria-label="${T`Zoradiť`}">${[['value', T`Od najdrahších`], ['newest', T`Najnovšie`], ['name', T`Podľa názvu`]].map(([v, t]) => `<option value="${v}" ${v === S.sort ? 'selected' : ''}>${t}</option>`).join('')}</select>${trade || S.trade ? chip('trade-filter', '', `${icon('swap')}${T`Na výmenu`} ${trade}`, S.trade) : ''}${types.length > 1 ? types.map(([k, t]) => chip('type', S.type === k ? '' : k, t, S.type === k)).join('') : ''}`,
       body: `<button class="btn alt wide" data-act="look" data-v="${kind}">${icon('plus')}${prod ? T`Vyhľadať a pridať produkt` : T`Vyhľadať a pridať kartu`}</button>
-        <div class="binder ${prod ? 'wide' : ''}">${list.slice(0, S.shown).map(tile).join('') || `<p>${S.trade ? T`Na výmenu zatiaľ nič nemáš. Otvor kartu a pri „Na výmenu“ nastav počet kusov.` : own.length ? T`Nič sa nenašlo.` : prod ? T`Zatiaľ žiadne boxy, ETB ani boostery. Vyhľadaj ich v databáze alebo naskenuj čiarový kód cez Holodar → Produkt.` : T`Zatiaľ žiadne karty.`}</p>`}</div>${more(list.length)}`,
+        <div class="binder ${prod ? 'wide' : ''}">${list.slice(0, S.shown).map(tile).join('') || (own.length && filtered(S) ? `<div class="none"><p>${prod ? T`Filter skryl všetky tvoje produkty (${own.length}).` : T`Filter skryl všetky tvoje karty (${own.length}).`}</p><button class="btn" data-act="no-filter">${T`Zrušiť filter`}</button></div>` : `<p>${prod ? T`Zatiaľ žiadne boxy, ETB ani boostery. Vyhľadaj ich v databáze alebo naskenuj čiarový kód cez Holodar → Produkt.` : T`Zatiaľ žiadne karty.`}</p>`)}</div>${more(list.length)}`,
     };
   },
 
@@ -109,7 +113,7 @@ const VIEWS = {
     for (const id of own.keys()) { const s = cardById(id)?.set; if (s) have[s] = (have[s] ?? 0) + 1; }
     return { top: `<div class="bar"><h1>${T`Databáza`}</h1></div>${swap}`, find: T('Názov, číslo alebo edícia'), key: 'browse', filters: '',
       body: hits ? `<p class="note">${karty(hits.length)}</p><div class="binder">${tiles(hits.slice(0, S.shown)) || `<p>${T`Žiadna karta sa nenašla. Skús anglický názov, číslo 025/165 alebo edíciu.`}</p>`}</div>${!hits.length && Products.list.length ? cross('product', Products.search(S.q)) : ''}${more(hits.length)}`
-        : `<p class="note">${karty(S.data.cards.length)} ${T`v ${S.data.sets.length} edíciách`}</p><ul class="sets">${[...S.data.sets].reverse().map(s => `<li><button data-act="set" data-id="${esc(s.id)}">${s.logo ? `<img src="${esc(s.logo)}.webp" crossorigin="anonymous" loading="lazy" alt="">` : `<span class="ph">${esc(s.id)}</span>`}<span>${esc(s.name)}${s.newSince > Date.now() - 45 * 864e5 ? `<span class="new">${T`Nová`}</span>` : ''}<small>${karty(s.total)}</small></span><span>${have[s.id] ? `${have[s.id]} / ${s.total}` : ''}</span></button></li>`).join('')}</ul>` };
+        : `<p class="note">${karty(S.data.cards.length)} ${T`v ${S.data.sets.length} edíciách`}</p><ul class="sets">${[...S.data.sets].reverse().map(s => `<li><button data-act="set" data-id="${esc(s.id)}">${logoOf(s) ? `<img src="${esc(logoOf(s))}" data-ph="${esc(short(s.name))}" crossorigin="anonymous" loading="lazy" alt="">` : `<span class="ph">${esc(short(s.name))}</span>`}<span>${esc(s.name)}${s.newSince > Date.now() - 45 * 864e5 ? `<span class="new">${T`Nová`}</span>` : ''}<small>${karty(s.total)}</small></span><span>${have[s.id] ? `${have[s.id]} / ${s.total}` : ''}</span></button></li>`).join('')}</ul>` };
   },
   friends: () => Social.friendsView(),
   shared: () => Social.sharedView(),
@@ -161,19 +165,38 @@ function itemSheet(id, loading, failed) {
   const vs = new Set(prod ? ['sealed'] : d ? d.versions.map(v => v.key) : ['normal']);
   for (const i of P.items.values()) if (i.cardId === id) vs.add(i.variant);
   const dv = [...vs][0], p = (d || prod) && P.price(id, dv), official = d?.set?.cardCount?.official;
-  const hist = Object.entries(P.history.get(id)?.points ?? {}).filter(([, x]) => x[dv] > 0).map(([date, x]) => ({ date, value: x[dv] })).sort((a, b) => a.date < b.date ? -1 : 1);
   const trend = p?.avg30 ? (p.eur / p.avg30 - 1) * 100 : null, ready = d || prod || failed;
-  const sub = prod ? esc(Products.TYPES[base.type] ?? T('Produkt')) : `${esc(d?.set?.name ?? setName(base))}, ${esc(c.localId)}${official ? '/' + official : ''}${d?.rarity && d.rarity !== 'None' ? `<br>${esc(d.rarity)}` : ''}`;
-  openSheet(`${head(esc(c.name), sub)}<div class="big">${art(c, 'high')}</div>
+  const sub = prod ? esc(Products.TYPES[base.type] ?? T('Produkt')) : `${esc(d?.set?.name ?? setName(base))}, ${esc(c.localId)}${official ? '/' + official : ''}${d?.rarity && d.rarity !== 'None' ? `<br>${esc(d.rarity)}` : ''}${released(d?.set?.id ?? base.set) ? `<br>${T`Vydané ${new Date(released(d?.set?.id ?? base.set)).toLocaleDateString(LOCALE)}`}` : ''}`;
+  openSheet(`${head(esc(c.name), sub, `<button class="close" data-act="post" data-id="${esc(id)}" aria-label="${T`Zdieľať`}">${icon('share')}</button>`)}<div class="big">${art(c, 'high')}</div>
     ${ownPhoto(id) ? `<button class="btn alt" style="width:100%" data-act="photo-del" data-id="${esc(id)}">${T`Odstrániť moju fotku`}</button>` : !img(c) ? `<label class="btn alt" style="width:100%">${icon('camera')}${T`Pridať vlastnú fotku`}<input type="file" id="own-photo" data-id="${esc(id)}" accept="image/*" hidden></label>` : ''}
     ${!d && !prod ? `<p role="status">${loading ? T('Zisťujem cenu…') : failed ? T('Cenu sa nepodarilo načítať. Skontroluj internet.') : T('Podrobnosti o tejto karte zatiaľ nie sú v databáze.')}</p>` : ''}
     ${ready ? [...vs].map(v => { const it = P.items.get(`${id}|${v}`), q = it?.qty ?? 0, t = it?.trade ?? 0, L = esc(label(v)), step = (act, n, lo, hi, what) => `<span class="step"><button data-act="${act}" data-id="${esc(id)}" data-v="${esc(v)}" data-n="-1" aria-label="${T`${what}: menej, ${L}`}" ${n <= lo ? 'disabled' : ''}>−</button><output>${n}</output><button data-act="${act}" data-id="${esc(id)}" data-v="${esc(v)}" data-n="1" aria-label="${T`${what}: viac, ${L}`}" ${n >= hi ? 'disabled' : ''}>+</button></span>`;
       return `<div class="vrow" ${q ? 'style="border:0"' : ''}><span>${L}</span><strong>${eur(P.price(id, v)?.eur)}</strong>${step('qty', q, 0, 9999, T('Počet'))}</div>${q ? `<div class="vrow sw" style="border-bottom:1px solid var(--line)"><span>${T`Z toho na výmenu`}</span>${step('trade', t, 0, q, T('Na výmenu'))}</div>` : ''}`; }).join('') : ''}
+    ${ready ? [...P.items.values()].filter(i => i.cardId === id).map(costRow).join('') : ''}
+    ${ready || P.owned(id) ? `<div class="btns" style="margin-top:14px"><button class="btn alt" data-act="post" data-id="${esc(id)}">${icon('share')}${T`Príspevok na Instagram`}</button></div>` : ''}
+    ${ready ? `<section id="trend" class="pc"><p class="note" role="status">${T`Načítavam históriu cien…`}</p></section>` : ''}
     ${p?.avg30 || p?.avg7 || p?.low ? `<div class="stats">${[[T('Priemer 1 deň'), p.avg1], [T('Priemer 7 dní'), p.avg7], [T('Priemer 30 dní'), p.avg30], [T('Najnižšia ponuka'), p.low]].filter(([, x]) => x).map(([t, x]) => `<div><small>${t}</small>${eur(x)}</div>`).join('')}</div>` : ''}
     ${trend !== null && Math.abs(trend) >= 1 ? `<p class="${trend > 0 ? 'up' : 'down'}" style="margin-top:12px"><b>${trend > 0 ? '▲' : '▼'} ${Math.abs(trend).toFixed(0)} %</b> ${T`oproti 30-dňovému priemeru`}</p>` : ''}
-    ${hist.length > 1 ? '<div class="chart" id="hist"></div>' : ''}
     ${d || prod ? `<p class="src">${p ? T`Zdroj ceny: ${esc(p.source)}${p.updated && !isNaN(new Date(p.updated)) ? `, ${new Date(p.updated).toLocaleDateString(LOCALE)}` : ''}. ` : T('Zatiaľ bez trhovej ceny. ')}<a target="_blank" rel="noopener" href="https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${encodeURIComponent(c.name)}">${T`Hľadať na Cardmarkete`}</a></p>` : ''}`);
-  if ($('hist')) drawChart($('hist'), hist, eur, T('Vývoj ceny'));
+  if ($('trend')) drawTrend(id, c);
+}
+// Koľko karta stála. Bez zadanej sumy platí trhová cena v deň pridania.
+function costRow(i) {
+  const now = P.price(i.cardId, i.variant)?.eur, was = i.addPrice, g = now != null && was ? now - was : null, many = [...P.items.values()].filter(x => x.cardId === i.cardId).length > 1;
+  return `<div class="vrow cost"><label for="cost-${esc(i.key)}">${T`Kúpené za kus`}<small>${many ? `${esc(label(i.variant))}, ` : ''}${T`v zbierke od ${new Date(i.addedAt).toLocaleDateString(LOCALE)}`}${g != null && Math.abs(g) >= .005 ? `<br><em class="${g > 0 ? 'up' : 'down'}">${g > 0 ? '▲' : '▼'} ${signed(g * i.qty)} (${pct((now / was - 1) * 100)})</em>` : ''}</small></label><span class="money"><input id="cost-${esc(i.key)}" class="field" data-cost="${esc(i.key)}" inputmode="decimal" autocomplete="off" maxlength="12" value="${was == null ? '' : was.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}"><b>€</b></span></div>`;
+}
+async function drawTrend(id, c) {
+  const el = $('trend'), prod = isProduct(id), d = P.details.get(id), own = [...P.items.values()].filter(i => i.cardId === id).sort((a, b) => b.qty - a.qty)[0];
+  const key = own?.variant ?? (prod ? 'sealed' : d?.versions[0]?.key ?? 'normal'), version = d?.versions.find(v => v.key === key) ?? { key, type: key.split('~')[0] };
+  const local = Object.entries(P.history.get(id)?.points ?? {}).filter(([, x]) => x[key] > 0).map(([date, x]) => ({ date, value: x[key] }));
+  let late = false; const card = { id, localId: c.localId, set: c.set?.id ?? cardById(id)?.set };
+  const [eu, us] = await Promise.all([euPoints(id, prod ? null : version, local).catch(() => local), usPoints(card, version).catch(() => { late = true; return []; })]);
+  if ($('trend') !== el) return;
+  const since = eu[0] && new Date(eu[0].date).toLocaleDateString(LOCALE);
+  const ok = priceChart(el, { label: `${T`Vývoj ceny`}${prod || d?.versions.length < 2 ? '' : `, ${label(key)}`}`, fmt: eur, pct, signed, added: own && P.today(new Date(own.addedAt)), cost: own?.addPrice, markets: [
+    { k: 'eu', name: T('EÚ'), points: eu, src: T`Zdroj: Cardmarket. Ceny v eurách zbierame od ${since}, každý deň pribudnú ďalšie.` },
+    { k: 'us', name: T('USA'), points: us, src: T`Zdroj: TCGplayer (USA), v eurách podľa kurzu ECB v danom mesiaci. Archív ${'<a target="_blank" rel="noopener" href="https://github.com/novaoc/rarebox-price-history">Rarebox Price History</a>'} cez ${'<a target="_blank" rel="noopener" href="https://tcgcsv.com">TCGCSV</a>'}. V USA bývajú iné ceny než u nás.` }] });
+  if (!ok) { el.hidden = false; el.innerHTML = `<p class="note">${late ? T`Históriu cien sa teraz nepodarilo načítať. Skús to neskôr.` : P.price(id, key) ? T`Históriu tejto ceny začíname zbierať. Graf sa ukáže po ďalšej zmene.` : ''}</p>`; }
 }
 
 /* ---------- skener: jedna karta ---------- */
@@ -199,7 +222,7 @@ function pickHtml(r) {
 function gotHtml(r) {
   const id = r.card.id, d = P.details.get(id), q = P.items.get(`${id}|${r.variant}`)?.qty ?? 0;
   return `<div class="got">${art(r.card)}<div><span class="t">${esc(r.card.name)}</span><small>${isProduct(id) ? esc(Products.TYPES[r.card.type] ?? '') : `${esc(setName(r.card))} ${esc(r.card.localId)}`}</small><small>${r.added ? T`V zbierke${q > 1 ? ` ${q}×` : ''}` : T('Pridávam…')}</small></div><span class="price">${r.added ? eur(P.price(id, r.variant)?.eur) : '…'}</span></div>
-    ${r.added ? `<div class="row">${d?.versions.length > 1 ? d.versions.map(({ key: v }) => `<button class="chip" data-act="variant" data-v="${esc(v)}" aria-pressed="${v === r.variant}">${esc(label(v))}</button>`).join('') : ''}<button class="chip" data-act="again">${isProduct(id) ? T`Ešte jeden` : T`Ešte jedna`}</button><button class="chip" data-act="wrong">${isProduct(id) ? T`Je to iný` : T`Je to iná`}</button><button class="chip" data-act="undo">${T`Odobrať`}</button></div>` : ''}`;
+    ${r.added ? `<div class="row">${d?.versions.length > 1 ? d.versions.map(({ key: v }) => `<button class="chip" data-act="variant" data-v="${esc(v)}" aria-pressed="${v === r.variant}">${esc(label(v))}</button>`).join('') : ''}<button class="chip" data-act="again">${isProduct(id) ? T`Ešte jeden` : T`Ešte jedna`}</button><button class="chip" data-act="wrong">${isProduct(id) ? T`Je to iný` : T`Je to iná`}</button>${boxOn() ? '' : `<button class="chip" data-act="post" data-id="${esc(id)}">${icon('share')}${T`Na Instagram`}</button>`}<button class="chip" data-act="undo">${T`Odobrať`}</button></div>` : ''}`;
 }
 const flash = () => { $('frame').classList.remove('hit'); void $('frame').offsetWidth; $('frame').classList.add('hit'); navigator.vibrate?.(30); };
 async function add(card, shot, slot = {}) {
@@ -367,7 +390,7 @@ function settings() {
   openSheet(`${head(T('Nastavenia'))}${installHelp()}
     <div class="set"><h3>${T`Vzhľad`}</h3>${seg('theme', [['', T('Podľa telefónu')], ['light', T('Svetlý')], ['dark', T('Tmavý')]], theme())}</div>
     <div class="set"><h3>${T`Jazyk aplikácie`}</h3>${seg('ui-lang', Object.entries(UI_LANGS), LANG)}</div>
-    <div class="set"><h3>${T`O mne`}</h3><label class="l" for="me-name">${T`Meno alebo prezývka`}</label><input id="me-name" class="field" autocomplete="nickname" maxlength="40" value="${esc(S.me.name)}"><label class="l" for="me-email">${T`E-mail (nepovinný)`}</label><input id="me-email" class="field" type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="120" value="${esc(S.me.email)}"><p style="margin:8px 0 0">${T`Priateľom sa pošle, iba keď to pri zdieľaní zapneš.`}</p></div>
+    <button class="friend me-row" data-act="profile">${Profile.myFace()}<span><b>${esc(S.me.name) || T`Môj profil`}</b><small>${S.me.name ? esc(S.me.email) || T`Meno, profilovka a e-mail` : T`Doplň si meno a profilovku`}</small></span>${icon('next')}</button>
     <div class="set"><h3>${T`Jazyk kariet`}</h3><p>${T`Podľa neho sa číta názov karty.`}</p><select id="lang" class="field">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === S.lang ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="set"><h3>${T`Ceny a databáza`}</h3><p>${T`Ceny a nové edície sa obnovujú samy.`}${S.data ? T` Karty: ${new Date(S.data.at).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })}.` : ''}${Products.at ? T` Produkty: ${new Date(Products.at).toLocaleDateString(LOCALE, { dateStyle: 'medium' })}.` : ''}</p><button class="btn alt" data-act="refresh">${T`Obnoviť teraz`}</button></div>
     <div class="set"><h3>${T`Záloha`}</h3><p>${T`Zbierka je uložená iba v tomto telefóne. Zálohu si ulož na iCloud alebo Disk Google.`}</p><div class="btns" style="margin-top:0"><button class="btn alt" data-act="export">${T`Uložiť zálohu`}</button><label class="btn alt">${T`Obnoviť zo zálohy`}<input type="file" id="import" accept=".json,application/json" hidden></label></div></div>
@@ -380,7 +403,7 @@ let under = [[], 0];
 function welcome() {
   const terms = `<a href="#" data-act="legal" data-k="terms">${T`podmienky používania`}</a>`, privacy = `<a href="#" data-act="legal" data-k="privacy">${T`ochrana súkromia`}</a>`;
   const ok = `<div class="btns"><button class="btn" data-act="agree">${T`Súhlasím a pokračovať`}</button></div>`;
-  if (S.renewed) return openSheet(`${langs()}${LOGO}${head(T`Čo je nové`)}<ul class="steps"><li>${T`Appka hovorí po slovensky, česky a anglicky.`}</li><li>${T`Karty a sealed produkty majú vlastnú hodnotu. Spolu ich uvidíš v Prehľade.`}</li>${Chat.available ? `<li>${T`S priateľmi si môžeš písať a dostávať upozornenia. Chat si zapneš v časti Priatelia.`}</li>` : ''}</ul><p class="src">${T`Zmenili sa preto ${terms} aj ${privacy}. Pokračovaním s nimi súhlasíš. Zbierka zostala, ako bola.`}</p>${ok}`);
+  if (S.renewed) return openSheet(`${langs()}${LOGO}${head(T`Čo je nové`)}<ul class="steps"><li>${T`Z každej karty spravíš príspevok alebo video na Instagram. Vyberieš si z piatich šablón.`}</li><li>${T`Pri karte a produkte uvidíš graf ceny a ako sa zmenila od kúpy.`}</li><li>${T`V profile si nastavíš meno a profilovku.`}</li>${Chat.available ? `<li>${T`S priateľmi si môžeš písať a dostávať upozornenia. Chat si zapneš v časti Priatelia.`}</li>` : ''}</ul><p class="src">${T`Zmenili sa preto ${terms} aj ${privacy}. Pokračovaním s nimi súhlasíš. Zbierka zostala, ako bola.`}</p>${ok}`);
   openSheet(`${langs()}${LOGO}${head(T`Vitaj v aplikácii ${esc(APP.name)}`)}<p style="margin-top:10px">${T`Naskenuj kartu, celú stranu albumu alebo zapečatený produkt a sleduj, akú má tvoja zbierka hodnotu.`}</p>${installHelp()}
     <label class="l" for="me-name">${T`Ako ťa majú vidieť priatelia?`}</label><input id="me-name" class="field" autocomplete="nickname" maxlength="40" placeholder="${T`Meno alebo prezývka`}" value="${esc(S.me.name)}">
     <p class="src">${T`Pokračovaním súhlasíš s týmito dokumentmi: ${terms}, ${privacy}. Zbierka zostáva v tvojom telefóne.`}</p>${ok}`);
@@ -402,12 +425,13 @@ async function refreshPrices(maxAge) {
 async function saveMe() { await db.setKV('me', S.me); }
 
 /* ---------- udalosti ---------- */
-export const go = tab => { S.tab = tab; S.set = null; S.q = ''; S.shown = 60; S.type = ''; render(); scrollTo(0, 0); };
+export const go = tab => { S.tab = tab; S.set = null; Object.assign(S, noFilters()); $('q').value = ''; render(); scrollTo(0, 0); };
 const reset = () => { S.shown = 60; render(); };
 let browseY = 0;
 const acts = {
   tab: b => go(b.dataset.tab),
-  kind(b) { S.kind = b.dataset.v; S.type = ''; if (!S.kind) S.q = ''; reset(); },
+  kind(b) { S.kind = b.dataset.v; Object.assign(S, noFilters()); $('q').value = ''; render(); },
+  'no-filter'() { Object.assign(S, noFilters()); $('q').value = ''; render(); },
   look(b) { go('browse'); if (b.dataset.v === 'product') { S.set = 'p'; if (!Products.list.length) initProducts(); render(); } $('q').focus(); },
   browse(b) { S.set = b.dataset.v === 'product' ? 'p' : null; S.q = ''; S.type = ''; reset(); if (S.set && !Products.list.length) initProducts(); },
   type(b) { S.type = b.dataset.v; reset(); },
@@ -491,7 +515,7 @@ const acts = {
     if (!yes) return drawResult();
     B.list = B.list.filter(x => x !== r); if (S.result === r) S.result = null; await packChange(r, -1); hint(T('Odobrané zo zbierky')); drawResult();
   },
-  ...Social.acts,
+  ...Social.acts, ...Profile.acts, ...Studio.acts,
 };
 // Každé odobratie zo zbierky treba potvrdiť.
 const askRemove = (name, variant, qty) => ask({ title: T`Odobrať ${name}?`, text: qty > 1 ? T`${label(variant)}: zostane ${kusy(qty - 1)}.` : T('Je to tvoj posledný kus. Zo zbierky zmizne.'), yes: T('Odobrať'), no: T('Nechať') });
@@ -505,6 +529,8 @@ document.addEventListener('click', e => {
   if (e.target === $('sheet') || e.target === $('finder') || e.target === $('ask')) return e.target.close();
   const b = e.target.closest('[data-act]');
   if (!b) return;
+  // iPhone necháva výber zoradenia aktívny aj po klepnutí inam, filtre by sa potom neprekreslili.
+  if (/^p?sort$/.test(document.activeElement?.id)) document.activeElement.blur();
   if (b.tagName === 'A') e.preventDefault();
   Promise.resolve(acts[b.dataset.act]?.(b)).catch(err => { console.error(err); toast(err.userText ?? T('Niečo sa nepodarilo. Skús to znova.')); });
 });
@@ -515,7 +541,8 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { S.q = t.value; $('q-clear').hidden = !S.q; clearTimeout(qT); qT = setTimeout(reset, 140); }
   if (t.id === 'fq') { clearTimeout(fT); fT = setTimeout(() => { drawFinder(); $('finder-list').scrollTop = 0; }, 140); }
-  if (t.id === 'me-name') { S.me.name = t.value.trim(); if (S.agreed) { saveMe(); render(); } }
+  Studio.input(t);
+  if (t.id === 'me-name') { S.me.name = t.value.trim(); if ($('me-big')) $('me-big').textContent = S.me.name || T('Zberateľ'); if (S.agreed) { saveMe(); render(); } }
   if (t.id === 'me-email') { S.me.email = t.value.trim(); saveMe(); }
 });
 // Tlačidlo Hľadať na klávesnici ju len schová.
@@ -524,6 +551,7 @@ document.addEventListener('focusin', e => document.body.classList.toggle('typing
 document.addEventListener('focusout', () => document.body.classList.remove('typing'));
 document.addEventListener('change', async e => {
   const t = e.target;
+  await Studio.change(t); await Profile.change(t);
   if (t.id === 'sort' || t.id === 'psort') { S[t.id] = t.value; t.blur(); reset(); }
   if (t.id === 'lang') { S.lang = t.value; await db.setKV('lang', S.lang); S.data = S.index = S.find = null; S.byId = new Map(); toast(T('Sťahujem databázu v zvolenom jazyku')); render(); await initData(); }
   if (t.id === 'photo' && t.files[0]) { const f = t.files[0]; t.value = ''; if (Scan.mode === 'page') { F.map.clear(); drawFound(); } await Scan.photo(f, hooks); }
@@ -532,8 +560,13 @@ document.addEventListener('change', async e => {
     try { const s = await Scan.shotFromFile(t.files[0], isProduct(id)); await savePhoto(id, s.card, isProduct(id) ? null : s.looks[0], S.looks); if (!isProduct(id)) Page.learned(); itemSheet(id, false); render(); toast(T('Fotka je uložená')); }
     catch (err) { console.warn(err); toast(T('Túto fotku sa nepodarilo otvoriť.')); }
   }
+  if (t.dataset.cost) {
+    const n = Number(t.value.replace(/\s/g, '').replace(',', '.')), i = P.items.get(t.dataset.cost);
+    if (t.value.trim() && !(n >= 0 && n < 1e7)) { toast(T('Napíš sumu číslom, napríklad 12,50')); return; }
+    if (i) { await P.setCost(i.key, t.value.trim() ? n : null); if (S.sheet === i.cardId) itemSheet(i.cardId, false, !P.details.get(i.cardId)); render(); }
+  }
   if (t.id === 'import' && t.files[0]) {
-    try { await db.importAll(JSON.parse(await t.files[0].text())); await P.load(); await loadPictures(); await Social.load(); closeSheet(); go('portfolio'); toast(T`Záloha obnovená: ${kusy(P.count())}`); refreshPrices(); }
+    try { await db.importAll(JSON.parse(await t.files[0].text())); S.me = { ...S.me, ...await db.getKV('me') }; await P.load(); await loadPictures(); await Social.load(); closeSheet(); go('portfolio'); toast(T`Záloha obnovená: ${kusy(P.count())}`); refreshPrices(); }
     catch (err) { toast(err instanceof SyntaxError ? T('Súbor sa nedá prečítať.') : err.message); }
     t.value = '';
   }

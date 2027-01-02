@@ -11,6 +11,8 @@ import { S, go, render, anyById, setName } from './app.js';
 import { $, esc, eur, karty, produkty, kusy, day, icon, art, toast, openSheet, closeSheet, ask, head, copy, installed, put, isIOS } from './ui.js';
 import * as Chat from './chat.js';
 import * as Scan from './scan.js';
+import { faceButton } from './profile.js';
+import { strip } from './studio.js';
 import { T, LANG, LOCALE, saved, setLang } from './i18n.js';
 
 const friends = new Map();
@@ -32,7 +34,7 @@ function friendRow(f) {
 }
 export const friendsView = () => ({
   key: 'friends', find: null, filters: '',
-  top: `<div class="bar"><h1>${T`Priatelia`}</h1>${Chat.me ? `<button class="icon" data-act="chat-set">${icon('bell')}${T`Upozornenia`}</button>` : ''}</div>`,
+  top: `<div class="bar"><h1>${T`Priatelia`}</h1>${Chat.me ? `<button class="icon" data-act="chat-set" style="margin-left:auto">${icon('bell')}${T`Upozornenia`}</button>` : ''}${faceButton()}</div>`,
   body: `${Chat.available && !Chat.me ? `<section class="panel"><h2>${T`Píš si s priateľmi`}</h2><p>${T`Dohodni výmenu priamo v appke a zisti, keď si priateľ naskenuje nové karty.`}</p><div class="btns"><button class="btn" data-act="chat-on">${icon('chat')}${T`Zapnúť chat`}</button></div></section>` : ''}
     <section class="panel"><div class="bar"><h2>${T`Moji priatelia`}</h2><button class="icon" data-act="${Chat.me ? 'invite' : 'friend-edit'}" style="background:var(--fill)">${icon('plus')}${Chat.me ? T`Pozvať` : T`Pridať`}</button></div>
       ${[...friends.values()].sort((a, b) => (lastOf(b)?.at ?? 0) - (lastOf(a)?.at ?? 0) || a.name.localeCompare(b.name)).map(friendRow).join('') || `<p style="color:var(--soft)">${Chat.me ? T`Pošli priateľovi pozvánku. Keď ju prijme, objaví sa tu a môžete si písať.` : T`Pridaj priateľa menom a e-mailom. Zbierku mu potom pošleš na jedno klepnutie.`}</p>`}</section>
@@ -89,10 +91,10 @@ function shareSheet(friend = null) {
   const f = friend && friends.get(friend), all = mine('all'), trade = mine('trade');
   prepare();
   const radio = (v, t, l) => `<label class="opt"><span>${t}<small>${kusy(pieces(l))}, ${eur(sum(l))}</small></span><input type="radio" name="only" value="${v}" ${opt.only === v ? 'checked' : ''}></label>`;
-  openSheet(`${head(f ? T`Poslať: ${esc(f.name)}` : T('Zdieľať zbierku'))}
+  openSheet(`${head(f ? T`Poslať: ${esc(f.name)}` : T('Zdieľať zbierku'))}${f ? '' : strip()}
     <div style="margin-top:12px">${radio('all', T('Celú zbierku'), all)}${mine('product').length && mine('card').length ? radio('card', T('Iba karty'), mine('card')) + radio('product', T('Iba sealed produkty'), mine('product')) : ''}${radio('trade', T('Iba to, čo dávam na výmenu'), trade)}
     <label class="opt"><span>${T`Ukázať ceny`}</span><input type="checkbox" id="opt-price" ${opt.price ? 'checked' : ''}></label>
-    <label class="opt"><span>${T`Priložiť môj e-mail`}<small>${isEmail(S.me.email) ? esc(S.me.email) : T('Najprv ho vyplň v časti Viac')}</small></span><input type="checkbox" id="opt-email" ${opt.email && isEmail(S.me.email) ? 'checked' : ''} ${isEmail(S.me.email) ? '' : 'disabled'}></label></div>
+    <label class="opt"><span>${T`Priložiť môj e-mail`}<small>${isEmail(S.me.email) ? esc(S.me.email) : T('Najprv ho vyplň v profile')}</small></span><input type="checkbox" id="opt-email" ${opt.email && isEmail(S.me.email) ? 'checked' : ''} ${isEmail(S.me.email) ? '' : 'disabled'}></label></div>
     <div class="btns">${linked(f) ? `<button class="btn" data-act="share-chat" data-id="${esc(f.id)}">${icon('chat')}${T`Poslať do chatu`}</button>` : ''}${f?.email ? `<button class="btn ${linked(f) ? 'alt' : ''}" data-act="share-mail" data-id="${esc(f.id)}">${icon('mail')}${T`Poslať e-mailom`}</button>` : ''}${navigator.share ? `<button class="btn ${f?.email || linked(f) ? 'alt' : ''}" data-act="share-send">${icon('share')}${T`Poslať správou`}</button>` : ''}<button class="btn alt" data-act="share-copy">${icon('copy')}${T`Kopírovať odkaz`}</button></div>
     <p class="src">${T`Odkaz obsahuje dnešný stav zbierky. Uvidí ju každý, kto ho má, a odoslaný odkaz sa nedá zrušiť. Keď sa zbierka zmení, pošli nový.`}</p>`);
 }

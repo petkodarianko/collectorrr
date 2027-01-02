@@ -1,6 +1,6 @@
 // © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Jediné miesto s názvom aplikácie a autorom (názov je ešte v index.html a manifest.webmanifest).
-export const APP = { name: 'Cardarian', scanner: 'Holodar', portfolio: 'Pullfolio', author: 'Darian', year: 2026, terms: 3, url: new URL('../', import.meta.url).href, contact: 'https://github.com/petkodarianko/collectorrr/issues' };
+export const APP = { name: 'Cardarian', scanner: 'Holodar', portfolio: 'Pullfolio', author: 'Darian', year: 2026, terms: 4, url: new URL('../', import.meta.url).href, contact: 'https://github.com/petkodarianko/collectorrr/issues' };
 
 // Aplikácia beží len na oficiálnej adrese. Pri zmene domény ju sem pridaj, inak sa neotvorí.
 export const OFFICIAL = 'https://petkodarianko.github.io/collectorrr/';

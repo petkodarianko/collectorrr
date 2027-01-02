@@ -17,6 +17,10 @@ jobs:
       - run: node tools/products.mjs
       - run: node tools/images.mjs
         continue-on-error: true
+      - run: node tools/trend.mjs
+        continue-on-error: true
+      - run: node tools/sets.mjs
+        continue-on-error: true
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

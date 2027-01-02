@@ -18,6 +18,7 @@ export const day = d => new Date(d).toLocaleDateString(LOCALE);
 const I = {
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', back: '<path d="m15 5-7 7 7 7"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>',
   share: '<path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1"/>', swap: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>', mail: '<path d="M3.5 6h17v12h-17zM4 7l8 6 8-6"/>', copy: '<path d="M9 9h10v11H9zM5 15V4h10"/>',
+ user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/>', down: '<path d="M12 4v11M7.5 11l4.500 4.500L16.500 11M5 20h14"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', box: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>', next: '<path d="m9 5 7 7-7 7"/>', find: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', chat: '<path d="M4 5h16v11H11l-5 4v-4H4z"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', camera: '<path d="M4 8h4l1.5-3h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
 };
 export const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -29,7 +30,7 @@ export const art = (c, q = 'low') => {
   return `<span class="art${box ? ' box' : ''}"><span>${box && !u ? icon('box') : ''}${esc(c.name)}</span>${u ? `<img src="${esc(u)}"${u.startsWith('https:') ? ' crossorigin="anonymous"' : ''} loading="lazy" decoding="async" alt="">` : ''}</span>`;
 };
 // Kvalitný obrázok, ktorý chýba, nahradí malý. Ak ani ten nejde, skúsi sa ešte bez CORS.
-document.addEventListener('error', e => { const t = e.target; if (t.tagName !== 'IMG') return; if (t.crossOrigin && t.src.includes('tcgplayer')) { t.removeAttribute('crossorigin'); t.src = t.src; return; } const low = t.src.replace(/\/high\.webp$/, '/low.webp').replace(/_hires\.png$/, '.png').replace('_in_1000x1000.jpg', '_200w.jpg'); if (low !== t.src) t.src = low; else t.remove(); }, true);
+document.addEventListener('error', e => { const t = e.target; if (t.tagName !== 'IMG') return; if (t.crossOrigin && t.src.includes('tcgplayer')) { t.removeAttribute('crossorigin'); t.src = t.src; return; } const low = t.src.replace(/\/high\.webp$/, '/low.webp').replace(/_hires\.png$/, '.png').replace('_in_1000x1000.jpg', '_200w.jpg'); if (low !== t.src) t.src = low; else if (t.dataset.ph) t.replaceWith(Object.assign(document.createElement('span'), { className: 'ph', textContent: t.dataset.ph })); else t.remove(); }, true);
 
 let toastT;
 export function toast(t) {
@@ -66,7 +67,7 @@ export function beep(ok) {
   } catch { /* zvuk nie je nutný */ }
 }
 export const closeSheet = () => $('sheet').open && $('sheet').close();
-export const head = (title, sub = '') => `<div class="head"><div><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button class="close" data-act="close-sheet" aria-label="${T`Zavrieť`}">${icon('close')}</button></div>`;
+export const head = (title, sub = '', extra = '') => `<div class="head"><div><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${extra}<button class="close" data-act="close-sheet" aria-label="${T`Zavrieť`}">${icon('close')}</button></div>`;
 
 // Prepíše obsah, len ak sa naozaj zmenil. Obrázky tak neblikajú a políčka neprídu o kurzor.
 const last = new WeakMap();
