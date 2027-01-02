@@ -38,7 +38,7 @@ const sk = () => ({
     <p>Kópiu aplikácie nahlás na ${page('stránke projektu')}.</p>
     <h3>Čo patrí iným</h3><p>Pokémon, názvy postáv, obrázky kariet a balení sú majetkom spoločností Nintendo, Creatures Inc., GAME FREAK inc. a The Pokémon Company. Aplikácia je neoficiálna, nie je s nimi spojená ani nimi schválená. Obrázky slúžia na rozpoznanie karty alebo produktu a na ukázanie tvojej zbierky. Príspevky zverejňuješ ty. Na reklamu alebo predaj v nich použi vlastnú fotku.</p>
     <p>Údaje a ceny: TCGdex, Cardmarket, TCGplayer, Pokémon TCG API, Scrydex, Frankfurter, ECB, Rarebox Price History (TCGCSV). Značky patria ich vlastníkom.</p>
-    <h3>Použité súčasti</h3><p>Tesseract.js a Tesseract OCR (Apache 2.0), zxing-wasm (MIT) a zxing-cpp (Apache 2.0), písma Onest, Titan One a Jersey 15 (SIL Open Font License 1.1). Na ne sa vzťahujú ich vlastné licencie, ktoré sú priložené v priečinkoch vendor a fonts.</p>`],
+    <h3>Použité súčasti</h3><p>Tesseract.js a Tesseract OCR (Apache 2.0), zxing-wasm (MIT) a zxing-cpp (Apache 2.0), písma Onest a Titan One (SIL Open Font License 1.1). Na ne sa vzťahujú ich vlastné licencie, ktoré sú priložené v priečinkoch vendor a fonts.</p>`],
 });
 const cs = () => ({
   terms: ['Podmínky používání', `
@@ -75,7 +75,7 @@ const cs = () => ({
     <p>Kopii aplikace nahlas na ${page('stránce projektu')}.</p>
     <h3>Co patří jiným</h3><p>Pokémon, názvy postav, obrázky karet a balení jsou majetkem společností Nintendo, Creatures Inc., GAME FREAK inc. a The Pokémon Company. Aplikace je neoficiální, není s nimi spojená ani jimi schválená. Obrázky slouží k rozpoznání karty nebo produktu a k ukázání tvé sbírky. Příspěvky zveřejňuješ ty. Na reklamu nebo prodej v nich použij vlastní fotku.</p>
     <p>Údaje a ceny: TCGdex, Cardmarket, TCGplayer, Pokémon TCG API, Scrydex, Frankfurter, ECB, Rarebox Price History (TCGCSV). Značky patří jejich vlastníkům.</p>
-    <h3>Použité součásti</h3><p>Tesseract.js a Tesseract OCR (Apache 2.0), zxing-wasm (MIT) a zxing-cpp (Apache 2.0), písma Onest, Titan One a Jersey 15 (SIL Open Font License 1.1). Vztahují se na ně jejich vlastní licence, přiložené ve složkách vendor a fonts.</p>`],
+    <h3>Použité součásti</h3><p>Tesseract.js a Tesseract OCR (Apache 2.0), zxing-wasm (MIT) a zxing-cpp (Apache 2.0), písma Onest a Titan One (SIL Open Font License 1.1). Vztahují se na ně jejich vlastní licence, přiložené ve složkách vendor a fonts.</p>`],
 });
 const en = () => ({
   terms: ['Terms of use', `
@@ -112,6 +112,6 @@ const en = () => ({
     <p>Report a copy of the app through the ${page('project page')}.</p>
     <h3>What belongs to others</h3><p>Pokémon, character names and pictures of cards and packaging are the property of Nintendo, Creatures Inc., GAME FREAK inc. and The Pokémon Company. This app is unofficial and is not affiliated with or approved by them. Pictures are used to recognise a card or product and to show your collection. You are the one publishing posts. For ads or sales, use your own photo in them.</p>
     <p>Data and prices: TCGdex, Cardmarket, TCGplayer, Pokémon TCG API, Scrydex, Frankfurter, ECB, Rarebox Price History (TCGCSV). Trademarks belong to their owners.</p>
-    <h3>Components used</h3><p>Tesseract.js and Tesseract OCR (Apache 2.0), zxing-wasm (MIT) and zxing-cpp (Apache 2.0), the Onest, Titan One and Jersey 15 typefaces (SIL Open Font License 1.1). Their own licences apply and are included in the vendor and fonts folders.</p>`],
+    <h3>Components used</h3><p>Tesseract.js and Tesseract OCR (Apache 2.0), zxing-wasm (MIT) and zxing-cpp (Apache 2.0), the Onest and Titan One typefaces (SIL Open Font License 1.1). Their own licences apply and are included in the vendor and fonts folders.</p>`],
 });
 export const LEGAL = { sk, cs, en }[LANG]();

@@ -23,11 +23,15 @@ const I = {
 };
 export const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
+// Produkt bez fotky: nakreslený obal podľa druhu, s logom edície, ak ju poznáme.
+const SHAPE = { Booster: 'M14 8l4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4v48l-4-4-4 4-4-4-4 4-4-4-4 4-4-4-4 4z', Blisters: 'M12 6h40v52H12zM27 12h10', Tins: 'M10 20q22-9 44 0v28q-22 9-44 0zM10 27q22 9 44 0', Coins: 'M32 9a23 23 0 1 1 0 46 23 23 0 0 1 0-46zM32 16a16 16 0 1 1 0 32 16 16 0 0 1 0-32z', 'Theme Decks': 'M16 12h26v42H16zM42 12l7 5v42H23l-7-5' };
+const wrap = c => `<span class="wrap-p"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="${SHAPE[c.type] ?? 'M8 20l10-9h38v35l-10 9H8zM8 20h38v35M46 20l10-9'}"/></svg>${c.logo ? `<img src="${esc(c.logo)}" crossorigin="anonymous" loading="lazy" decoding="async" alt="">` : ''}</span>`;
 export const art = (c, q = 'low') => {
   const id = c.id ?? c.cardId, box = isProduct(id);
-  if (box && !c.pic) c = { ...c, pic: products.get(id)?.pic };   // uložený produkt obrázok nemá, je len v katalógu
+  if (box && !c.pic) c = { ...c, pic: products.get(id)?.pic, like: products.get(id)?.like };   // uložený produkt obrázok nemá, je len v katalógu
+  if (box && !c.logo) c = { ...c, type: products.get(id)?.type ?? c.type, logo: products.get(id)?.logo };
   const u = img(c, q);
-  return `<span class="art${box ? ' box' : ''}"><span>${box && !u ? icon('box') : ''}${esc(c.name)}</span>${u ? `<img src="${esc(u)}"${u.startsWith('https:') ? ' crossorigin="anonymous"' : ''} loading="lazy" decoding="async" alt="">` : ''}</span>`;
+  return `<span class="art${box ? ' box' : ''}">${box && !u ? wrap(c) : ''}<span>${esc(c.name)}</span>${u ? `<img src="${esc(u)}"${u.startsWith('https:') ? ' crossorigin="anonymous"' : ''} loading="lazy" decoding="async" alt="">` : ''}</span>`;
 };
 // Kvalitný obrázok, ktorý chýba, nahradí malý. Ak ani ten nejde, skúsi sa ešte bez CORS.
 document.addEventListener('error', e => { const t = e.target; if (t.tagName !== 'IMG') return; if (t.crossOrigin && t.src.includes('tcgplayer')) { t.removeAttribute('crossorigin'); t.src = t.src; return; } const low = t.src.replace(/\/high\.webp$/, '/low.webp').replace(/_hires\.png$/, '.png').replace('_in_1000x1000.jpg', '_200w.jpg'); if (low !== t.src) t.src = low; else if (t.dataset.ph) t.replaceWith(Object.assign(document.createElement('span'), { className: 'ph', textContent: t.dataset.ph })); else t.remove(); }, true);

@@ -29,7 +29,7 @@ Skener a portfólio Pokémon kariet a zapečatených produktov s cenami v eurác
 `.github/workflows/products.yml` každý deň spustí `tools/products.mjs` (katalóg a ceny produktov z Cardmarketu) a `tools/images.mjs` (chýbajúce obrázky a čiarové kódy) a uloží ich do `feed/`. Ručne: Actions → Ceny a nové produkty → Run workflow.
 Rovnaký robot ukladá aj históriu cien (`tools/trend.mjs` do `feed/trend/`: produkty denne, karty raz za týždeň) a logá s dátumami vydania edícií (`tools/sets.mjs` do `feed/sets.json`). Staršie americké ceny kariet číta appka z verejného archívu Rarebox Price History (TCGplayer cez TCGCSV).
 
-Príspevky na Instagram kreslí `js/post.js` (päť šablón), obrazovka k nim je `js/studio.js`. Profilovky sú v `js/avatars.js`, profil v `js/profile.js`.
+Príspevky na Instagram kreslí `js/post.js` (tri šablóny, hlášky v troch jazykoch sú v `js/lines.js`), obrazovka k nim je `js/studio.js`. Profilovky sú v `js/avatars.js`, profil v `js/profile.js`.
 
 ## Vývoj
 `npm install`, `npm start` (http://localhost:8080, bez chatu), `npm run server` (http://localhost:8787, aj s chatom), `npm test`, `npm run test:server`. Po zmene súborov vo `vendor/`, `data/` alebo `fonts/` zvýš číslo `shell-` v `sw.js`. Názov a autor sú v `js/config.js`, `index.html` a `manifest.webmanifest`.

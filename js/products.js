@@ -4,7 +4,9 @@ import { getKV, setKV } from './store.js';
 import { T } from './i18n.js';
 
 export const isProduct = id => String(id).startsWith('p:');
-export const TYPES = { 'Elite Trainer Boxes': 'ETB', Booster: 'Booster', Display: T('Display a bundle'), 'Box Set': T('Box a kolekcia'), Tins: T('Tin'), Blisters: 'Blister', 'Theme Decks': T('Balíček (deck)'), 'Trainer Kits': 'Trainer Kit', 'PCG Set': 'Set', Coins: T('Minca'), Lot: T('Lot') };
+// Slovenský text je kľúč prekladu, lebo príspevok môže byť v inom jazyku ako aplikácia.
+export const TYPES_SK = { 'Elite Trainer Boxes': 'ETB', Booster: 'Booster', Display: 'Display a bundle', 'Box Set': 'Box a kolekcia', Tins: 'Tin', Blisters: 'Blister', 'Theme Decks': 'Balíček (deck)', 'Trainer Kits': 'Trainer Kit', 'PCG Set': 'Set', Coins: 'Minca', Lot: 'Lot' };
+export const TYPES = { ...TYPES_SK, Display: T('Display a bundle'), 'Box Set': T('Box a kolekcia'), Tins: T('Tin'), 'Theme Decks': T('Balíček (deck)'), Coins: T('Minca'), Lot: T('Lot') };
 export let list = [], byId = new Map(), at = null;
 let prices = {}, codes = {}, own = {}, freq = new Map(), loading = null;
 
@@ -23,6 +25,8 @@ export function load(force = false) {
     const [cat, pr, extra] = await Promise.all([get('products.json'), get('prices.json'), get('extra.json').catch(() => null)]);
     use(cat, pr); codes = extra?.codes ?? {}; own = await getKV('codes').catch(() => null) ?? {};
     for (const [id, pic] of Object.entries(extra?.pics ?? {})) { const p = byId.get('p:' + id); if (p) p.pic = pic; }
+    for (const [id, pic] of Object.entries(extra?.like ?? {})) { const p = byId.get('p:' + id); if (p && !p.pic) { p.pic = pic; p.like = true; } }   // rovnaký obal v inom balení
+    for (const [id, n] of Object.entries(extra?.logo ?? {})) { const p = byId.get('p:' + id); if (p) p.logo = extra.logos[n]; }
   })().catch(e => { loading = null; throw e; });
 }
 
@@ -37,8 +41,9 @@ const SHORT = { etb: ['elite', 'trainer', 'box'], upc: ['ultra', 'premium', 'col
 export function search(q, type = '') {
   const w = words(q).flatMap(x => SHORT[x] ?? [x]).map(x => x === '30' ? '30th' : x);
   const hits = list.filter(p => (!type || p.type === type) && w.every(x => p.words.some(y => y.startsWith(x))));
+  const bare = p => price(p.id) || p.pic ? 0 : 1;   // produkty bez ceny aj fotky až na koniec
   const rank = p => (price(p.id) ? 0 : 50) + (/\bcase\b|empty|sealed case|\bjp\b|chinese|indonesian|korean/i.test(p.name) ? 20 : 0) + p.words.length;
-  return w.length ? hits.sort((a, b) => rank(a) - rank(b) || +b.id.slice(2) - +a.id.slice(2)) : hits.sort((a, b) => +b.id.slice(2) - +a.id.slice(2));
+  return w.length ? hits.sort((a, b) => rank(a) - rank(b) || +b.id.slice(2) - +a.id.slice(2)) : hits.sort((a, b) => bare(a) - bare(b) || +b.id.slice(2) - +a.id.slice(2));
 }
 
 /* ---------- rozpoznanie obalu ---------- */

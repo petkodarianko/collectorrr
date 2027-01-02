@@ -1,8 +1,8 @@
 // © 2026 Darian. Všetky práva vyhradené.
 // Aplikácia funguje aj bez internetu. Pri zmene súborov vo vendor/, data/ alebo fonts/ zvýš číslo verzie.
 importScripts('js/sealed.js');
-const SHELL = 'shell-7', IMAGES = 'images-1', MAX_IMAGES = 3000;
-const CORE = ['./', 'css/app.css', 'manifest.webmanifest', 'js/app.js', 'js/api.js', 'js/avatars.js', 'js/barcode.js', 'js/box.js', 'js/chart.js', 'js/chat.js', 'js/config.js', 'js/eye.js', 'js/i18n.js', 'js/lang.js', 'js/legal.js', 'js/looks.js', 'js/match.js', 'js/mine.js', 'js/multi.js', 'js/page.js', 'js/page-worker.js', 'js/portfolio.js', 'js/post.js', 'js/prices.js', 'js/products.js', 'js/profile.js', 'js/scan.js', 'js/sealed.js', 'js/share.js', 'js/social.js', 'js/store.js', 'js/studio.js', 'js/trend.js', 'js/ui.js', 'js/vision.js',
+const SHELL = 'shell-8', IMAGES = 'images-1', MAX_IMAGES = 3000;
+const CORE = ['./', 'css/app.css', 'manifest.webmanifest', 'js/app.js', 'js/api.js', 'js/avatars.js', 'js/barcode.js', 'js/box.js', 'js/chart.js', 'js/chat.js', 'js/config.js', 'js/eye.js', 'js/i18n.js', 'js/lang.js', 'js/legal.js', 'js/lines.js', 'js/looks.js', 'js/match.js', 'js/mine.js', 'js/multi.js', 'js/page.js', 'js/page-worker.js', 'js/portfolio.js', 'js/post.js', 'js/prices.js', 'js/products.js', 'js/profile.js', 'js/scan.js', 'js/sealed.js', 'js/share.js', 'js/social.js', 'js/store.js', 'js/studio.js', 'js/trend.js', 'js/ui.js', 'js/vision.js',
   'fonts/onest-latin-wght-normal.woff2', 'fonts/onest-latin-ext-wght-normal.woff2', 'icons/icon-192.png', 'icons/logo.svg', 'feed/products.json', 'feed/prices.json', 'feed/images.json', 'feed/extra.json', 'feed/sets.json', 'feed/usd.json', 'vendor/tesseract/tesseract.esm.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {

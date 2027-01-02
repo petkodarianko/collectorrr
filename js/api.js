@@ -27,6 +27,7 @@ const spareUrl = (x, hi) => x && SPARE[x[0]]?.(x.slice(2), hi);
 export function img(card, q = 'low') {
   if (!card) return null;
   if (card.image) return `${card.image}/${q}.webp`;
+  if (card.like && photos.has(card.id ?? card.cardId)) return photos.get(card.id ?? card.cardId).thumb;   // vlastná fotka je lepšia ako ilustračná
   return spareUrl(card.pic ?? spare.get(card.id ?? card.cardId), q === 'high') ?? photos.get(card.id ?? card.cardId)?.thumb ?? null;
 }
 export const ownPhoto = id => photos.has(id);

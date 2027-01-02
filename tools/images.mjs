@@ -1,11 +1,12 @@
 // © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Dopĺňa, čo v databázach chýba:
 //   feed/images.json  { idKarty: "p:cesta" | "t:idTCGplayer" | "d:cesta" }  náhradné obrázky (skratky rozbaľuje js/api.js)
-//   feed/extra.json   { pics: { idProduktu: "t:id" }, codes: { čiarovýKód: [idProduktu] } }
-// node tools/images.mjs        len novinky (denne)
-// node tools/images.mjs --all  všetky edície TCGplayer (raz za čas ručne)
+//   feed/extra.json   { pics: { idProduktu: "t:id" }, like: rovnaký obal v inom balení, logo: { idProduktu: poradie v logos }, codes: { čiarovýKód: [idProduktu] } }
+// node tools/images.mjs        denne, v pondelok prejde všetko
+// node tools/images.mjs --all  všetko hneď
 import { readFile, writeFile } from 'node:fs/promises';
-const ALL = process.argv.includes('--all');
+import { pairs } from './match.mjs';
+const ALL = process.argv.includes('--all') || new Date().getUTCDay() === 1;   // všetky edície TCGplayer stačí prejsť raz za týždeň
 const load = f => readFile(f, 'utf8').then(JSON.parse).catch(() => ({}));
 async function get(url) {
   for (let i = 1; ; i++) try {
@@ -32,39 +33,34 @@ console.log('náhradné obrázky:', Object.keys(images).length, 'bez obrázka zo
 
 /* ---------- produkty: fotky a čiarové kódy ---------- */
 const { items } = await load('feed/products.json'), extra = await load('feed/extra.json'), pics = extra.pics ?? {}, codes = extra.codes ?? {};
-const groups = (await get('https://tcgcsv.com/tcgplayer/3/groups')).results.filter(g => ALL || Date.now() - new Date(g.modifiedOn) < 30 * 864e5 || Date.now() - new Date(g.publishedOn) < 150 * 864e5);
-const DROP = new Set(['the', 'and', 'of', 'a', 'pokemon', 'tcg', 'pack', 'international', 'version', 'sealed', 'collection']);
-const words = s => new Set((plain(s).replace(/['’.]/g, '').replace(/pokemon center/g, 'pokecenter').replace(/pokemon tcg:?/g, '').match(/[a-z]+|\d+(?:st|nd|rd|th)?/g) ?? []).filter(w => !DROP.has(w)).map(w => w.length > 4 ? w.replace(/s$/, '') : w));
-// Slová, ktoré menia produkt: musia byť na oboch stranách alebo na žiadnej.
-const HARD = ['case', 'display', 'pokecenter', 'empty', 'coin', 'jp', 'chinese', 'japanese', 'korean', 'set', 'bundle', 'blister', 'tin', 'mini', 'ultra', 'premium', 'deck', 'box', 'booster', 'code', 'half', 'single', 'costco', 'plus', 'ex', 'gx', 'v', 'vmax', 'vstar', 'mega', 'figure', 'pin', 'poster', 'binder', 'build', 'battle', 'stadium', 'special', 'album', 'chest', 'vol', 'volume', 'series', '2', '3', '4', '5', '6', '8', '10', '1st', '36', '18', '24'];
-const mine = items.map(([id, k, name]) => ({ id, w: words(name) })), freq = new Map(), by = new Map();
-for (const m of mine) for (const w of m.w) { freq.set(w, (freq.get(w) ?? 0) + 1); (by.get(w) ?? by.set(w, []).get(w)).push(m); }
-const idf = w => Math.log(1 + mine.length / (freq.get(w) ?? .5));
-const best = new Map(); let seen = 0;
-await each(groups, 4, async g => {
-  const list = (await get(`https://tcgcsv.com/tcgplayer/3/${g.groupId}/products`))?.results ?? [];
-  for (const p of list) {
-    const ed = Object.fromEntries((p.extendedData ?? []).map(e => [e.name, e.value]));
-    if (ed.Number || ed.HP || /code card/i.test(p.name)) continue;
-    seen++;
-    const w = words(p.name), sum = s => [...s].reduce((n, x) => n + idf(x), 0), cand = new Set([...w].sort((a, b) => (freq.get(a) ?? 1e9) - (freq.get(b) ?? 1e9)).slice(0, 3).flatMap(x => by.get(x) ?? []));
-    for (const m of cand) {
-      if (HARD.some(h => w.has(h) !== m.w.has(h))) continue;
-      const both = sum([...w].filter(x => m.w.has(x))), score = 2 * both / (sum(w) + sum(m.w));
-      if (score < .86) continue;
-      const row = { score, t: p.productId, code: String(ed.UPC ?? '').replace(/\D/g, '').replace(/^0+/, ''), pic: p.imageCount > 0 };
-      const old = best.get(m.id); if (!old || score > old.score || (score === old.score && row.code && !old.code)) best.set(m.id, row);
+const like = extra.like ?? {}, offers = []; let seen = 0;
+for (const cat of [3, 85]) {   // 3 anglické, 85 japonské produkty
+  const groups = ((await get(`https://tcgcsv.com/tcgplayer/${cat}/groups`))?.results ?? []).filter(g => ALL || Date.now() - new Date(g.modifiedOn) < 30 * 864e5 || Date.now() - new Date(g.publishedOn) < 150 * 864e5);
+  await each(groups, 5, async g => {
+    for (const p of (await get(`https://tcgcsv.com/tcgplayer/${cat}/${g.groupId}/products`))?.results ?? []) {
+      const ed = Object.fromEntries((p.extendedData ?? []).map(e => [e.name, e.value]));
+      if (ed.Number || ed.HP || /code card/i.test(p.name)) continue;
+      seen++; offers.push({ t: p.productId, name: p.name, group: g.name, jp: cat === 85, pic: p.imageCount > 0, code: String(ed.UPC ?? '').replace(/\D/g, '').replace(/^0+/, '') });
     }
-  }
-});
-// Jeden produkt TCGplayer patrí len najpodobnejšiemu produktu Cardmarketu.
-const owner = new Map(); for (const [id, r] of best) if (!(owner.get(r.t)?.score >= r.score)) owner.set(r.t, { id, score: r.score });
-for (const [id, r] of best) if (owner.get(r.t).id === id) {
-  if (r.pic) pics[id] = `t:${r.t}`;
-  if (r.code.length >= 11 && r.code.length <= 13) codes[r.code] = [...new Set([...codes[r.code] ?? [], id])].sort((a, b) => a - b);
+  });
 }
+const found = pairs(items, offers), codesOnly = pairs(items, offers.filter(o => o.code)).same, near = pairs(items, offers.filter(o => o.pic));
+// Obrázok, ktorý obchod naozaj nemá, by v appke ostal prázdny, preto sa nové overia.
+const bad = new Set(), check = new Set([...near.same, ...near.like].filter(([id, r]) => pics[id] !== `t:${r.t}` && like[id] !== `t:${r.t}`).map(([, r]) => r.t));
+await each(check, 20, async t => { const r = await fetch(`https://tcgplayer-cdn.tcgplayer.com/product/${t}_200w.jpg`, { method: 'HEAD' }).catch(() => null); if (!r?.ok) bad.add(t); });
+const taken = new Set(Object.values(pics));
+for (const [id, r] of near.same) if (!bad.has(r.t) && !taken.has(`t:${r.t}`)) pics[id] = `t:${r.t}`;
+for (const [id, r] of near.like) if (!pics[id] && !bad.has(r.t)) like[id] = `t:${r.t}`;
+for (const id in like) if (pics[id]) delete like[id];
+for (const [id, r] of [...found.same, ...codesOnly]) if (r.code.length >= 11 && r.code.length <= 13) codes[r.code] = [...new Set([...codes[r.code] ?? [], id])].sort((a, b) => a - b);
 // Názvy, ktoré sa v obchodoch líšia tak, že ich spojí len človek: idProduktu -> [idTCGplayer, čiarový kód].
 const TIN = '196214159082', BY_HAND = { 895556: [704148], 895603: [704192], 895577: [704190, '196214158696'], 895578: [704191, '196214158696'], 895564: [704178, TIN], 895565: [704176, TIN], 895566: [704185, TIN], 895567: [704179, TIN], 895568: [704183, TIN], 895570: [704184, TIN], 895571: [704182, TIN], 895572: [704177, TIN], 895573: [704181, TIN] };
-for (const [id, [t, code]] of Object.entries(BY_HAND)) { if (t) pics[id] = `t:${t}`; if (code) codes[code] = [...new Set([...codes[code] ?? [], +id])].sort((a, b) => a - b); }
-await writeFile('feed/extra.json', JSON.stringify({ pics, codes }));
-console.log(`produkty TCGplayer: ${seen}, s fotkou ${Object.keys(pics).length} z ${items.length}, čiarových kódov ${Object.keys(codes).length}`);
+for (const [id, [t, code]] of Object.entries(BY_HAND)) { if (t) { pics[id] = `t:${t}`; delete like[id]; } if (code) codes[code] = [...new Set([...codes[code] ?? [], +id])].sort((a, b) => a - b); }
+/* ---------- produkty bez fotky: logo edície na nakreslenom obale ---------- */
+const extraSets = await load('feed/sets.json'), sets = (await get(`${TCG}/en/sets`) ?? []).filter(x => x.name.length > 3 && !/^(A\d|B\d|P-)/.test(x.id)).map(x => ({ url: x.logo ? `${x.logo}.webp` : extraSets[x.id]?.l, n: ` ${plain(x.name).replace(/[^a-z0-9]+/g, ' ').trim()} ` })).sort((a, b) => b.n.length - a.n.length), logo = {}, logos = [];
+for (const [id, , name] of items) if (!pics[id] && !like[id] && !/\bjp\b|chinese|korean|^c[a-z0-9.]{2,6}c:|^wcd |coin|sheet/i.test(name)) {
+  const n = ` ${plain(name).replace(/[^a-z0-9]+/g, ' ').trim()} `, s = sets.find(x => n.startsWith(x.n)); if (!s?.url) continue;
+  if (!logos.includes(s.url)) logos.push(s.url); logo[id] = logos.indexOf(s.url);
+}
+await writeFile('feed/extra.json', JSON.stringify({ pics, like, logo, logos, codes }));
+console.log(`produkty TCGplayer: ${seen}, vlastná fotka ${Object.keys(pics).length}, ilustračná ${Object.keys(like).length}, logo edície ${Object.keys(logo).length} z ${items.length}, čiarových kódov ${Object.keys(codes).length}`);

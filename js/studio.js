@@ -1,23 +1,23 @@
 // © 2026 Darian. Všetky práva vyhradené. Kopírovanie bez súhlasu nie je dovolené (LICENSE).
 // Príspevok na Instagram: výber šablóny, rozmeru a textu. Obrázok aj video vzniknú v telefóne, nikam sa neposielajú.
 import * as P from './portfolio.js';
-import { isProduct, TYPES } from './products.js';
+import { isProduct, TYPES_SK } from './products.js';
 import { img } from './api.js';
-import { variantLabel } from './prices.js';
 import * as Scan from './scan.js';
 import { S, anyById, setName } from './app.js';
-import { $, esc, eur, icon, art, toast, openSheet, head, isIOS } from './ui.js';
+import { $, esc, icon, art, toast, openSheet, head, isIOS } from './ui.js';
 import { facePic } from './profile.js';
 import { TEMPLATES, SIZES, STILL, SECONDS, loadFonts, render } from './post.js';
-import { T, LOCALE } from './i18n.js';
+import { lines, small, money, day, word, POST_LANGS } from './lines.js';
+import { T, LANG } from './i18n.js';
 
 // Instagram berie iba MP4. Kde ho telefón nevie nahrať, video sa neponúkne.
 const MP4 = window.MediaRecorder && HTMLCanvasElement.prototype.captureStream ? ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', ...(isIOS ? ['video/mp4'] : [])].find(m => MediaRecorder.isTypeSupported(m)) ?? null : null;
 export const test = { mime: null };   // automatický test nahráva do iného formátu
 const mime = () => test.mime ?? MP4;
-const TITLES = () => [T('Nový úlovok!'), T('V mojej zbierke'), T('Pýcha zbierky'), T('Na výmenu'), T('Toto hľadám')];
+const ideas = () => lines(cur.kind, o.lang, cur.data.name, cur.box);
 
-let o = { tpl: 'holo', size: 'story', kind: 'image', price: true, me: true, title: '' }, cur = null, run = 0, file = null, anim = 0, busy = false;
+let o = { tpl: 'holo', size: 'story', kind: 'image', text: 'on', lang: LANG, price: true, me: true, title: '', line: '' }, cur = null, run = 0, file = null, anim = 0, busy = false;
 const pics = new Map();
 function load(url) {
   if (!url) return Promise.resolve(null);
@@ -35,8 +35,9 @@ export async function post(id) {
   const c = anyById(id) ?? own(id); if (!c) return;
   const i = own(id), d = P.details.get(id), box = isProduct(id), key = i?.variant ?? (box ? 'sealed' : d?.versions[0]?.key ?? 'normal'), eurNow = P.price(id, key)?.eur;
   const total = d?.set?.cardCount?.official, set = box ? '' : setName(c) || i?.setName || '', number = box ? '' : `${c.localId ?? i?.localId ?? ''}${total ? `/${total}` : ''}`;
-  cur = { id, c, box, image: null, others: [], data: { name: c.name, set: box ? TYPES[c.type] ?? '' : set, number, line: box ? TYPES[c.type] ?? T('Zapečatené') : [set, number].filter(Boolean).join(', '), rarity: d?.rarity && d.rarity !== 'None' ? d.rarity : !box && key !== 'normal' ? variantLabel(key) : '', types: d?.types ?? i?.types, box, note: i ? [T('V zbierke od'), new Date(i.addedAt).toLocaleDateString(LOCALE)] : null }, priceText: eurNow != null ? eur(eurNow) : '' };
-  file = null; o.title = Scan.isOpen() ? T('Nový úlovok!') : !i ? T('Toto hľadám') : i.trade ? T('Na výmenu') : Date.now() - i.addedAt < 3 * 864e5 ? T('Nový úlovok!') : T('V mojej zbierke');
+  cur = { id, c, box, image: null, others: [], data: { name: c.name, types: d?.types ?? i?.types, box }, set, number, type: c.type, rarity: d?.rarity && d.rarity !== 'None' ? d.rarity : '', since: i?.addedAt, eur: eurNow,
+    kind: Scan.isOpen() ? 'new' : !i ? 'want' : i.trade ? 'trade' : Date.now() - i.addedAt < 3 * 864e5 ? 'new' : 'mine' };
+  file = null; suggest(ideas()[0]);
   S.sheet = null; sheet(); $('sheet-body').scrollTop = 0;
   const at = cur, rest = [...P.items.values()].filter(x => x.cardId !== id).sort((a, b) => (P.price(b.cardId, b.variant)?.eur ?? 0) - (P.price(a.cardId, a.variant)?.eur ?? 0)).slice(0, 12);
   const [pic, face] = await Promise.all([picture(c), load(facePic()), loadFonts()]); if (cur !== at) return;
@@ -44,6 +45,8 @@ export async function post(id) {
   const others = (await Promise.all(rest.map(x => load(img(anyById(x.cardId) ?? x, 'low'))))).filter(Boolean); if (cur !== at || !others.length) return;
   cur.others = others; if (o.tpl === 'album') draw(); else thumbs();
 }
+const chips = () => ideas().map(l => `<button class="chip" data-act="post-title" data-v="${l.id}" aria-pressed="${l.id === o.line}">${esc(l.text)}</button>`).join('');
+const suggest = l => { o.line = l.id; o.title = l.text; };
 const chosen = (k, v, t) => `<button data-act="post-set" data-k="${k}" data-v="${v}" aria-pressed="${o[k] === v}">${t}</button>`;
 function sheet() {
   openSheet(`${head(T('Vytvoriť príspevok'), esc(cur.data.name))}
@@ -51,11 +54,15 @@ function sheet() {
     <div class="tpls" role="group" aria-label="${T`Šablóna`}">${TEMPLATES.map(t => `<button data-act="post-set" data-k="tpl" data-v="${t.id}" aria-pressed="${o.tpl === t.id}"><canvas data-t="${t.id}" width="108" height="192"></canvas>${t.name}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="${T`Rozmer`}">${chosen('size', 'story', T`Story alebo Reel`)}${chosen('size', 'post', T`Príspevok`)}</div>
     ${mime() ? `<div class="seg" role="group" aria-label="${T`Druh`}" style="margin-top:8px">${chosen('kind', 'image', T`Obrázok`)}${chosen('kind', 'video', T`Video ${SECONDS} s`)}</div>` : ''}
-    <label class="l" for="post-title">${T`Nadpis`}</label><input id="post-title" class="field" maxlength="28" autocomplete="off" value="${esc(o.title)}">
-    <div class="ideas">${TITLES().map(t => `<button class="chip" data-act="post-title" data-v="${esc(t)}" aria-pressed="${t === o.title}">${t}</button>`).join('')}</div>
-    <div style="margin-top:10px">${cur.priceText ? `<label class="opt"><span>${T`Ukázať cenu`}<small>${cur.priceText}</small></span><input type="checkbox" id="post-price" ${o.price ? 'checked' : ''}></label>` : ''}
-    <label class="opt"><span>${T`Ukázať môj profil`}<small>${esc(S.me.name) || T`Meno si doplň v profile`}</small></span><input type="checkbox" id="post-me" ${o.me ? 'checked' : ''}></label>
-    <label class="opt"><span>${T`Použiť vlastnú fotku karty`}<small>${T`Napríklad tvoju, práve vytiahnutú`}</small></span><span class="chip">${icon('camera')}${T`Vybrať`}</span><input type="file" id="post-photo" accept="image/*" hidden></label></div>
+    <div class="seg" role="group" aria-label="${T`Text`}" style="margin-top:8px">${chosen('text', 'on', T`S textom`)}${chosen('text', 'off', T`Iba grafika`)}</div>
+    <div id="post-words" ${o.text === 'off' ? 'hidden' : ''}>
+    <div class="l langs">${T`Jazyk príspevku`}<div class="seg" role="group" aria-label="${T`Jazyk príspevku`}">${Object.entries(POST_LANGS).map(([k, t]) => chosen('lang', k, t)).join('')}</div></div>
+    <label class="l" for="post-title">${T`Nadpis`}</label><input id="post-title" class="field" maxlength="40" autocomplete="off" placeholder="${T`Napíš vlastný alebo vyber nižšie`}" value="${esc(o.title)}">
+    <div class="ideas" id="post-ideas">${chips()}</div>
+    <div style="margin-top:10px">${cur.eur != null ? `<label class="opt"><span>${T`Ukázať cenu`}<small>${money(cur.eur, LANG)}</small></span><input type="checkbox" id="post-price" ${o.price ? 'checked' : ''}></label>` : ''}
+    <label class="opt"><span>${T`Ukázať môj profil`}<small>${esc(S.me.name) || T`Meno si doplň v profile`}</small></span><input type="checkbox" id="post-me" ${o.me ? 'checked' : ''}></label></div></div>
+    <p class="note" id="post-bare" ${o.text === 'off' ? '' : 'hidden'}>${T`Na obrázku bude len karta a pozadie. Text, nálepky aj hudbu si pridáš priamo v Instagrame.`}</p>
+    <div><label class="opt"><span>${T`Použiť vlastnú fotku karty`}<small>${T`Napríklad tvoju, práve vytiahnutú`}</small></span><span class="chip">${icon('camera')}${T`Vybrať`}</span><input type="file" id="post-photo" accept="image/*" hidden></label></div>
     <div class="btns post-go" id="post-go"></div>
     <p class="src">${T`V ďalšom okne vyber Instagram a potom Story, Reel alebo príspevok. Obrázky kariet patria The Pokémon Company a príspevok zverejňuješ ty. Na reklamu alebo predaj radšej použi vlastnú fotku karty.`}</p>`);
   buttons();
@@ -67,15 +74,11 @@ function buttons(text) {
     : `${canShare() || !ready ? `<button class="btn" data-act="post-send" ${ready ? '' : 'disabled'}>${icon('share')}${T`Zdieľať`}</button>` : ''}<button class="btn ${canShare() || !ready ? 'alt' : ''}" data-act="post-save" ${ready ? '' : 'disabled'}>${icon('down')}${T`Uložiť`}</button>`;
 }
 const canShare = () => { try { return !!navigator.canShare?.({ files: [file ?? new File([''], 'a.jpg', { type: 'image/jpeg' })] }); } catch { return false; } };
-// Veta do dialógu v šablóne Retro hra podľa nadpisu.
-function say() {
-  const n = cur.data.name, who = o.me && S.me.name, t = o.title;
-  if (t === T('Toto hľadám')) return who ? T`${who} hľadá: ${n}.` : T`Hľadá sa: ${n}.`;
-  if (t === T('Na výmenu')) return who ? T`${who} ponúka na výmenu: ${n}.` : T`Ponuka na výmenu: ${n}.`;
-  if (t === T('Nový úlovok!')) return who ? T`${who} pridáva do zbierky: ${n}.` : T`Do zbierky pribúda: ${n}.`;
-  return who ? T`${who} má v zbierke: ${n}.` : T`V zbierke je: ${n}.`;
+function data() {
+  const l = o.lang, bare = o.text === 'off', type = cur.box ? word(TYPES_SK[cur.type] ?? 'Zapečatené', l) : '';
+  return { ...cur.data, bare, title: o.title, line: cur.box ? type : [cur.set, cur.number].filter(Boolean).join(', '), rarity: cur.rarity ? [small('rarity', l), cur.rarity] : null, note: cur.since ? [small('since', l), day(cur.since, l)] : null,
+    price: o.price && cur.eur != null ? money(cur.eur, l) : '', pic: cur.image, others: cur.others, me: o.me ? { name: S.me.name, pic: cur.face } : null };
 }
-const data = () => ({ ...cur.data, say: say(), title: o.title || ' ', price: o.price ? cur.priceText : '', pic: cur.image, others: cur.others, me: o.me ? { name: S.me.name, pic: cur.face } : null });
 
 let wait = 0;
 function draw() {
@@ -118,8 +121,11 @@ export function strip() {
 
 export const acts = {
   post: b => post(b.dataset.id),
-  'post-set'(b) { if (busy) return; o[b.dataset.k] = b.dataset.v; b.parentElement.querySelectorAll('[data-act=post-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); },
-  'post-title'(b) { if (busy) return; o.title = $('post-title').value = b.dataset.v; marks(); draw(); },
+  'post-set'(b) { if (busy) return; o[b.dataset.k] = b.dataset.v; b.parentElement.querySelectorAll('[data-act=post-set]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    if (b.dataset.k === 'text') { $('post-words').hidden = o.text === 'off'; $('post-bare').hidden = o.text !== 'off'; }
+    if (b.dataset.k === 'lang') { const same = ideas().find(l => l.id === o.line); if (same) $('post-title').value = o.title = same.text; $('post-ideas').innerHTML = chips(); }   // vlastný text sa neprekladá
+    draw(); },
+  'post-title'(b) { if (busy) return; suggest(ideas().find(l => l.id === b.dataset.v)); $('post-title').value = o.title; marks(); draw(); },
   async 'post-send'() {
     if (!file) return;
     try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') { console.warn(e); acts['post-save'](); } }
@@ -137,9 +143,9 @@ export const acts = {
     } catch (e) { busy = false; if (cur === at) draw(); toast(e.userText ?? T('Video sa na tomto telefóne nepodarilo nahrať. Skús obrázok.')); console.warn(e); }
   },
 };
-const marks = () => document.querySelectorAll('.ideas .chip').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === o.title));
+const marks = () => document.querySelectorAll('.ideas .chip').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === o.line));
 let typing = 0;
-export function input(t) { if (t.id === 'post-title' && !busy) { o.title = t.value.trim(); marks(); file = null; buttons(); clearTimeout(typing); typing = setTimeout(draw, 220); } }
+export function input(t) { if (t.id === 'post-title' && !busy) { o.title = t.value.trim(); o.line = ideas().find(l => l.text === o.title)?.id ?? ''; marks(); file = null; buttons(); clearTimeout(typing); typing = setTimeout(draw, 220); } }
 export async function change(t) {
   if (t.id === 'post-price' || t.id === 'post-me') { o[t.id.slice(5)] = t.checked; draw(); }
   if (t.id === 'post-photo' && t.files[0]) {
